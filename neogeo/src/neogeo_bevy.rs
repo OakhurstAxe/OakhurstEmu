@@ -22,9 +22,7 @@ pub struct NeoGeoRomFile(String);
 impl NeoGeoRomFile {
 
     pub fn new (rom_file: String) -> NeoGeoRomFile {
-        Self {
-            0: rom_file,
-        }
+        Self(rom_file)
     }
 }
 
@@ -95,7 +93,7 @@ impl NeoGeoBevy {
         }
 
         pub fn gamepad_system(_gamepads: Query<(Entity, &Gamepad)>,
-        neogeo_console: ResMut<NeoGeo>
+        _neogeo_console: ResMut<NeoGeo>
     ) {
     }
 

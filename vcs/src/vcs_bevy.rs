@@ -325,7 +325,7 @@ impl VcsBevy {
                 Node {
                     position_type: PositionType::Absolute,
                     width: Val::Percent(100.),
-                    height: Val::Percent(100.),
+                    height: Val::Percent(91.),
                     top: px(65),
                     left: px(0),
                     ..default()

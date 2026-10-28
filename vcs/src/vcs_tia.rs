@@ -265,7 +265,7 @@ impl VcsTia {
 
     fn read(&mut self, location: u16) -> u8 {
         
-        if (0x30..=0x3D).contains(&location) == false {
+        if !(0x30..=0x3D).contains(&location) {
             // Undefined TIA read returns address 0x30
             return self.registers.read(0x30);
         }
@@ -704,7 +704,7 @@ impl VcsTia {
             current_color = m1_pixel;
         }
 
-        if pf_above == false {
+        if !pf_above {
             // Ball
             if ball_pixel >= 0 && current_color == -1 {
                 current_color = ball_pixel;

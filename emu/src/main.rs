@@ -37,6 +37,25 @@ pub struct VcsPlugin<S: States> {
     pub state: S,
 }
 
+type ConsoleButton<'w, 's, Marker> = Query<
+    'w,
+    's,
+    (
+        Has<Pressed>,
+        &'static Hovered,
+        Has<InteractionDisabled>,
+        &'static mut BackgroundColor,
+    ),
+    (
+        Or<(
+            Changed<Pressed>,
+            Changed<Hovered>,
+            Changed<InteractionDisabled>,
+        )>,
+        With<Marker>,
+    ),
+>;
+
 impl<S: States> Plugin for NeoGeoPlugin<S> {
     fn build(&self, app: &mut App) {
         app
@@ -95,22 +114,7 @@ fn main() {
 fn neogeo_menu(
     mut commands: Commands,
     mut next_state: ResMut<NextState<EmuAppState>>,
-    mut buttons: Query<
-        (
-            Has<Pressed>,
-            &Hovered,
-            Has<InteractionDisabled>,
-            &mut BackgroundColor,
-        ), 
-        (
-            Or<(
-                Changed<Pressed>,
-                Changed<Hovered>,
-                Changed<InteractionDisabled>,
-            )>,            
-            With<NeoGeoButton>
-        )
-        >,)
+    mut buttons: ConsoleButton<'_, '_, NeoGeoButton>,)
 {
     for (pressed, hovered, disabled, mut color) in &mut buttons {
         match (pressed, hovered.get(), disabled) {
@@ -137,22 +141,7 @@ fn neogeo_menu(
 fn nes_menu(
     mut commands: Commands,
     mut next_state: ResMut<NextState<EmuAppState>>,
-    mut buttons: Query<
-        (
-            Has<Pressed>,
-            &Hovered,
-            Has<InteractionDisabled>,
-            &mut BackgroundColor,
-        ), 
-        (
-            Or<(
-                Changed<Pressed>,
-                Changed<Hovered>,
-                Changed<InteractionDisabled>,
-            )>,            
-            With<NesButton>
-        )
-        >,)
+    mut buttons: ConsoleButton<'_, '_, NesButton>,)
 {
     for (pressed, hovered, disabled, mut color) in &mut buttons {
         match (pressed, hovered.get(), disabled) {
@@ -179,22 +168,7 @@ fn nes_menu(
 fn vcs_menu(
     mut commands: Commands,
     mut next_state: ResMut<NextState<EmuAppState>>,
-    mut buttons: Query<
-        (
-            Has<Pressed>,
-            &Hovered,
-            Has<InteractionDisabled>,
-            &mut BackgroundColor,
-        ), 
-        (
-            Or<(
-                Changed<Pressed>,
-                Changed<Hovered>,
-                Changed<InteractionDisabled>,
-            )>,            
-            With<VcsButton>
-        )
-        >,)
+    mut buttons: ConsoleButton<'_, '_, VcsButton>,)
 {
     for (pressed, hovered, disabled, mut color) in &mut buttons {
         match (pressed, hovered.get(), disabled) {

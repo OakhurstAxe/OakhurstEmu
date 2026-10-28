@@ -11,7 +11,7 @@ pub struct NeoGeoConsole {
 impl NeoGeoConsole {
 
     pub fn new (rom_file: String) -> NeoGeoConsole {
-        let mut neogeo_file: NeoGeoFile = NeoGeoFile::new();
+        let mut neogeo_file: NeoGeoFile = NeoGeoFile::default();
         neogeo_file.load_file(rom_file);
 
         Self{

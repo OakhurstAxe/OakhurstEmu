@@ -14,7 +14,7 @@ impl VcsCartridgeMapper for VcsCartridge2k {
 
         let mut location = addr.address & 0x17FF;
 
-        if (0x1000..0x1800).contains(&location) == false {
+        if !(0x1000..0x1800).contains(&location) {
             return;
         }
 

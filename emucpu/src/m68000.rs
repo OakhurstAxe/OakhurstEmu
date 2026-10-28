@@ -40,7 +40,7 @@ pub struct AddressBus24 {
 }
 
 impl AddressBus24 {
-    fn new(address: u32, write: bool, byte: u16) -> AddressBus24 {
+    pub fn new(address: u32, write: bool, byte: u16) -> AddressBus24 {
         Self {
             address,
             write,
@@ -53,49 +53,52 @@ impl AddressBus24 {
 enum M68000RunnerStep {
     ReadPc,
     AddressStep,
-    AddressStepLoadByte,
-    OpCodeStep,
-    OpCodeWrite,
+    _AddressStepLoadByte,
+    _OpCodeStep,
+    _OpCodeWrite,
 }
 
 
 pub struct M68000Runner {
     cpu: M68000,
-    op_code: u32,
-    op_step: u8,
-    address_step: u8,
-    is_reset_set: bool,
-    op_code_lookup: Vec<Box<dyn CpuOperation>>,
-    address_method_lookup: Vec<Box<dyn AddressMethod>>,
-    tick_count: u8,
+    _op_code: u32,
+    _op_step: u8,
+    _address_step: u8,
+    _is_reset_set: bool,
+    _op_code_lookup: Vec<Box<dyn CpuOperation>>,
+    _address_method_lookup: Vec<Box<dyn AddressMethod>>,
+    _tick_count: u8,
     runner_step: M68000RunnerStep,
     _debug: u8,
 }
 
-impl M68000Runner {
+impl Default for M68000Runner {
 
-    pub fn new () -> M68000Runner {
+    fn default () -> Self {
         Self {
             cpu: M68000::new(),
-            op_code: 0,
-            op_step: 0,
-            address_step: 0,
-            is_reset_set: true,
-            op_code_lookup: Vec::new(),
-            address_method_lookup: Vec::new(),
-            tick_count: 0,
+            _op_code: 0,
+            _op_step: 0,
+            _address_step: 0,
+            _is_reset_set: true,
+            _op_code_lookup: Vec::new(),
+            _address_method_lookup: Vec::new(),
+            _tick_count: 0,
             runner_step: M68000RunnerStep::ReadPc,
             _debug: 0,
         }
     }
+}
 
-    fn reset(&mut self) {
-        self.op_code = 0x100;
-        self.runner_step = M68000RunnerStep::OpCodeStep;
-        self.is_reset_set = false;
+impl M68000Runner {
+
+    pub fn reset(&mut self) {
+        self._op_code = 0x100;
+        self.runner_step = M68000RunnerStep::_OpCodeStep;
+        self._is_reset_set = false;
     }
 
-    fn read_program_counter(&mut self, addr: &mut AddressBus24) {
+    pub fn read_program_counter(&mut self, addr: &mut AddressBus24) {
         addr.address = self.cpu.program_counter;
         addr.write = false;
         self.runner_step = M68000RunnerStep::AddressStep;

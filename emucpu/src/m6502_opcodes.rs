@@ -177,7 +177,7 @@ impl OpCodesUtils {
         op_code_lookup[0x9a] = Box::new(CpuOpTxs {});
         op_code_lookup[0x9b] = Box::new(CpuOpShs {});
         op_code_lookup[0x9c] = Box::new(CpuOpShy {});
-        op_code_lookup[0x9d] = Box::new(CpuOpStaAbx {});
+        op_code_lookup[0x9d] = Box::new(CpuOpSta {});
         op_code_lookup[0x9e] = Box::new(CpuOpShx {});
         op_code_lookup[0x9f] = Box::new(CpuOpSha {});
 
@@ -437,7 +437,7 @@ impl CpuOperation for CpuOpRra {
     }
 }
 
-struct CpuOpLax {}
+pub struct CpuOpLax {}
 impl CpuOperation for CpuOpLax {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.accumulator = cpu.lookup_address.byte;
@@ -447,7 +447,7 @@ impl CpuOperation for CpuOpLax {
     }
 }        
 
-struct CpuOpDcp{}
+pub struct CpuOpDcp{}
 impl CpuOperation for CpuOpDcp {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         let byte = cpu.lookup_address.byte.wrapping_sub(1);
@@ -461,7 +461,7 @@ impl CpuOperation for CpuOpDcp {
 }
 
 // Load Store Operations
-struct CpuOpLda {}
+pub struct CpuOpLda {}
 impl CpuOperation for CpuOpLda {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.accumulator = cpu.lookup_address.byte;
@@ -470,7 +470,7 @@ impl CpuOperation for CpuOpLda {
     }
 }
 
-struct CpuOpLdx {}
+pub struct CpuOpLdx {}
 impl CpuOperation for CpuOpLdx {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.register_x = cpu.lookup_address.byte;
@@ -479,7 +479,7 @@ impl CpuOperation for CpuOpLdx {
     }
 }
 
-struct CpuOpLdy {}
+pub struct CpuOpLdy {}
 impl CpuOperation for CpuOpLdy {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.register_y = cpu.lookup_address.byte;
@@ -488,7 +488,7 @@ impl CpuOperation for CpuOpLdy {
     }
 }
 
-struct CpuOpSta {}
+pub struct CpuOpSta {}
     impl CpuOperation for CpuOpSta {
     fn needs_addr_byte(&self, _addr: &mut AddressBus) -> bool { false }
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -497,7 +497,7 @@ struct CpuOpSta {}
     }
 }
 
-struct CpuOpStaAbsY {}
+pub struct CpuOpStaAbsY {}
     impl CpuOperation for CpuOpStaAbsY {
     fn needs_addr_byte(&self, _addr: &mut AddressBus) -> bool { false }
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -509,15 +509,7 @@ struct CpuOpStaAbsY {}
     }
 }
 
-struct CpuOpStaAbx {}
-impl CpuOperation for CpuOpStaAbx {
-    fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_write(cpu.lookup_address.address, cpu.accumulator);
-        true
-    }
-}
-
-struct CpuOpStx {}
+pub struct CpuOpStx {}
 impl CpuOperation for CpuOpStx {
     fn needs_addr_byte(&self, _addr: &mut AddressBus) -> bool { false }
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -526,7 +518,7 @@ impl CpuOperation for CpuOpStx {
     }
 }
 
-struct CpuOpSty {}
+pub struct CpuOpSty {}
 impl CpuOperation for CpuOpSty {
     fn needs_addr_byte(&self, _addr: &mut AddressBus) -> bool { false }
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -536,7 +528,7 @@ impl CpuOperation for CpuOpSty {
 }
 
 // Register Transfers
-struct CpuOpTax {}
+pub struct CpuOpTax {}
 impl CpuOperation for CpuOpTax {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.register_x = cpu.accumulator;
@@ -545,7 +537,7 @@ impl CpuOperation for CpuOpTax {
     }
 }
 
-struct CpuOpTay {}
+pub struct CpuOpTay {}
 impl CpuOperation for CpuOpTay {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.register_y = cpu.accumulator;
@@ -554,7 +546,7 @@ impl CpuOperation for CpuOpTay {
     }
 }
 
-struct CpuOpTxa {}
+pub struct CpuOpTxa {}
 impl CpuOperation for CpuOpTxa {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.accumulator = cpu.register_x;
@@ -563,7 +555,7 @@ impl CpuOperation for CpuOpTxa {
     }
 }
 
-struct CpuOpTya {}
+pub struct CpuOpTya {}
 impl CpuOperation for CpuOpTya {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.accumulator = cpu.register_y;
@@ -573,7 +565,7 @@ impl CpuOperation for CpuOpTya {
 }
 
 // Stack Operations
-struct CpuOpTsx {}
+pub struct CpuOpTsx {}
 impl CpuOperation for CpuOpTsx {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.register_x = cpu.stack_pointer as u8;
@@ -582,7 +574,7 @@ impl CpuOperation for CpuOpTsx {
     }
 }
 
-struct CpuOpTxs {}
+pub struct CpuOpTxs {}
 impl CpuOperation for CpuOpTxs {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.stack_pointer = cpu.register_x as u16;
@@ -590,7 +582,7 @@ impl CpuOperation for CpuOpTxs {
     }
 }
 
-struct CpuOpPha {}
+pub struct CpuOpPha {}
 impl CpuOperation for CpuOpPha {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         OpCodesUtils::push_stack(cpu, addr, cpu.accumulator);
@@ -598,7 +590,7 @@ impl CpuOperation for CpuOpPha {
     }
 }
 
-struct CpuOpPhp {}
+pub struct CpuOpPhp {}
 impl CpuOperation for CpuOpPhp {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         OpCodesUtils::set_status_flag(cpu, BREAK_COMMAND, true);
@@ -613,7 +605,7 @@ impl CpuOperation for CpuOpPhp {
     }
 }
 
-struct CpuOpPla {}
+pub struct CpuOpPla {}
 impl CpuOperation for CpuOpPla {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         OpCodesUtils::pop_stack(cpu, addr);
@@ -626,7 +618,7 @@ impl CpuOperation for CpuOpPla {
     }
 }
 
-struct CpuOpPlp {}
+pub struct CpuOpPlp {}
 impl CpuOperation for CpuOpPlp {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         OpCodesUtils::pop_stack(cpu, addr);
@@ -639,7 +631,7 @@ impl CpuOperation for CpuOpPlp {
 }
 
 // Logical Operations
-struct CpuOpAnd {}
+pub struct CpuOpAnd {}
 impl CpuOperation for CpuOpAnd {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         let byte: u8 = cpu.lookup_address.byte;
@@ -649,7 +641,7 @@ impl CpuOperation for CpuOpAnd {
     }
 }
 
-struct CpuOpEor {}
+pub struct CpuOpEor {}
 impl CpuOperation for CpuOpEor {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         let byte: u8 = cpu.lookup_address.byte;
@@ -659,7 +651,7 @@ impl CpuOperation for CpuOpEor {
     }
 }
 
-struct CpuOpOra {}
+pub struct CpuOpOra {}
 impl CpuOperation for CpuOpOra {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         let byte: u8 = cpu.lookup_address.byte;
@@ -669,7 +661,7 @@ impl CpuOperation for CpuOpOra {
     }
 }
 
-struct CpuOpBit {}
+pub struct CpuOpBit {}
 impl CpuOperation for CpuOpBit {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         let byte = cpu.lookup_address.byte;
@@ -680,7 +672,7 @@ impl CpuOperation for CpuOpBit {
     }
 }
 
-struct CpuOpAdc {}
+pub struct CpuOpAdc {}
 impl CpuOperation for CpuOpAdc {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         let byte: u8 = cpu.lookup_address.byte;
@@ -719,81 +711,45 @@ impl CpuOperation for CpuOpAdc {
 
 pub struct CpuOpAdcNoDecimal {}
 impl CpuOperation for CpuOpAdcNoDecimal {
-    fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
-        let byte: u8 = cpu.lookup_address.byte;
+    fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        let has_decimal_flag = cpu.status_register & DECIMAL_MODE > 0;
+        cpu.status_register &= !DECIMAL_MODE;
 
-        let mut carry: u8 = 0;
-        if OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0 {
-            carry = 1;
+        let op = CpuOpAdc {};
+        op.step_0(cpu, addr);
+
+        if has_decimal_flag {
+            cpu.status_register |= DECIMAL_MODE;
         }
-
-        let(value1, overflow1) = cpu.accumulator.overflowing_add(byte);
-        let(value2, overflow2) = value1.overflowing_add(carry);
-        let value = value2;
-
-        OpCodesUtils::set_status_flag(cpu, OVERFLOW_FLAG, ((cpu.accumulator ^ value) & (byte ^ value) & 0x80) == 0x80);
-        OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, overflow1 || overflow2);
-        OpCodesUtils::set_negative_zero(cpu, value);
-        cpu.accumulator = value;
         true
     }
 }
 
-struct CpuOpSbc {}
+pub struct CpuOpSbc {}
 impl CpuOperation for CpuOpSbc {
-    fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
-        let byte: u8 = !cpu.lookup_address.byte;
-        let mut value: u8;
+    fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        let lookup_byte = cpu.lookup_address.byte;
+        cpu.lookup_address.byte = (!cpu.lookup_address.byte).wrapping_add(1);
 
-        let mut carry: u8 = 0;
-        if OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0 {
-            carry = 1;
-        }
-
-        let(value1, overflow1) = cpu.accumulator.overflowing_add(byte);
-        let(value2, overflow2) = value1.overflowing_add(carry);
-        value = value2;
-        let mut overflow3 = false;
-        let mut overflow4 = false;
-
-        if OpCodesUtils::get_status_flag(cpu, DECIMAL_MODE) != 0 {
-            if (value & 0x0f) > 0x09 {
-                let (value4, overflow5) = value.overflowing_sub(0x06);
-                value = value4;
-                overflow3 = overflow5;
-            }
-            if (value & 0xf0) > 0x90 {
-                let (value5, overflow6) = value.overflowing_sub(0x60);
-                value = value5;
-                overflow4 = overflow6;
-            }
-        }
-        OpCodesUtils::set_status_flag(cpu, OVERFLOW_FLAG, ((cpu.accumulator ^ value) & (byte ^ value) & 0x80) == 0x80);
-        OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, overflow1 || overflow2 || overflow3 || overflow4);
-        OpCodesUtils::set_negative_zero(cpu, value);
-        cpu.accumulator = value;
+        let op = CpuOpAdc {};
+        op.step_0(cpu, addr);
+        cpu.lookup_address.byte = lookup_byte;
         true
     }
 }
 
 pub struct CpuOpSbcNoDecimal {}
 impl CpuOperation for CpuOpSbcNoDecimal {
-    fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
-        let byte: u8 = !cpu.lookup_address.byte;
+    fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        let has_decimal_flag = cpu.status_register & DECIMAL_MODE > 0;
+        cpu.status_register &= !DECIMAL_MODE;
 
-        let mut carry: u8 = 0;
-        if OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0 {
-            carry = 1;
+        let op = CpuOpSbc {};
+        op.step_0(cpu, addr);
+
+        if has_decimal_flag {
+            cpu.status_register |= DECIMAL_MODE;
         }
-
-        let(value1, overflow1) = cpu.accumulator.overflowing_add(byte);
-        let(value2, overflow2) = value1.overflowing_add(carry);
-        let value = value2;
-
-        OpCodesUtils::set_status_flag(cpu, OVERFLOW_FLAG, ((cpu.accumulator ^ value) & (byte ^ value) & 0x80) == 0x80);
-        OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, overflow1 || overflow2);
-        OpCodesUtils::set_negative_zero(cpu, value);
-        cpu.accumulator = value;
         true
     }
 }

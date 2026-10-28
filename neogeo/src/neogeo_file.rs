@@ -5,13 +5,16 @@ pub struct NeoGeoFile {
     prog_rom_data: Vec<u8>,
 }
 
-impl NeoGeoFile {
+impl Default for NeoGeoFile {
 
-    pub fn new() -> NeoGeoFile {
+    fn default() -> Self {
         Self {
             prog_rom_data: vec![0; 0],
         }
     }
+}
+
+impl NeoGeoFile {
 
     pub fn get_prog_rom_data(&self) -> Vec<u8> {
         self.prog_rom_data.clone()
@@ -28,8 +31,8 @@ impl NeoGeoFile {
 
         let mut archive = zip::ZipArchive::new(zipfile).unwrap();
 
-        for file in archive.file_names() {
-            println!("File in zip: {}", "file");
+        for _file in archive.file_names() {
+            //println!("File in zip: {}", file);
         }
 
         archive.by_name("005-pg1.p1").unwrap().read_to_end(&mut self.prog_rom_data).unwrap();

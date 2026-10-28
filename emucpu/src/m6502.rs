@@ -21,7 +21,7 @@ pub struct AddressBus {
 }
 
 impl AddressBus {
-    fn new(address: u16, write: bool, byte: u8) -> AddressBus {
+    pub fn new(address: u16, write: bool, byte: u8) -> AddressBus {
         Self {
             address,
             write,
@@ -86,8 +86,8 @@ pub struct M6502 {
     _debug: u8,
 }
 
-impl M6502 {
-    pub fn new () -> M6502 {
+impl Default for M6502 {
+    fn default() -> Self {
         Self {
             prefetch_state: M6502Status::new(),
             current_state: M6502Status::new(),
@@ -104,7 +104,7 @@ impl M6502 {
             is_nmi_set: false,
             is_irq_set: false,
             is_halted: false,
-            _debug: 0,
+            _debug: 0,          
         }
     }
 }
@@ -139,7 +139,7 @@ pub struct M6502Runner {
     runner_step: M6502RunnerStep,
     is_reset_set: bool,
     op_code_lookup: Vec<Box<dyn CpuOperation>>,
-    op_code_ticks: OpCodeTicks,
+    _op_code_ticks: OpCodeTicks,
     address_method_lookup: Vec<Box<dyn AddressMethod>>,
     tick_count: u8,
     _debug: u8,
@@ -148,7 +148,7 @@ pub struct M6502Runner {
 impl M6502Runner {
     pub fn new (version: M6502Version) -> M6502Runner {
 
-        let mut cpu = M6502::new();
+        let mut cpu = M6502::default();
         let mut op_code_lookup = OpCodesUtils::get_opcodes();
 
         if version == M6502Version::AtariVcs {
@@ -181,7 +181,7 @@ impl M6502Runner {
             runner_step: M6502RunnerStep::ReadPc,
             is_reset_set: true,
             op_code_lookup,
-            op_code_ticks: OpCodeTicks::new(),
+            _op_code_ticks: OpCodeTicks::new(),
             address_method_lookup: AddressOpCodes::get_address_methods(),
             tick_count: 0,
             _debug: 0,
@@ -237,7 +237,7 @@ impl M6502Runner {
             self.irq();
         } else {
             self.runner_step = M6502RunnerStep::AddressStep;
-            //self.op_code_ticks.check_ticks(self.cpu.current_state.program_counter, self.cpu.current_state.op_code, self.tick_count);
+            //self._op_code_ticks.check_ticks(self.cpu.current_state.program_counter, self.cpu.current_state.op_code, self.tick_count);
             self.cpu.current_state.op_code = self.cpu.prefetch_state.op_code;
             //println!("PC: {:x}, opcode: {:x} ", self.cpu.current_state.program_counter, self.cpu.current_state.op_code);
             self.cpu.current_state.program_counter = self.cpu.current_state.program_counter.wrapping_add(1);

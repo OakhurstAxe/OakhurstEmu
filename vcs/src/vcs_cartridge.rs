@@ -12,9 +12,9 @@ pub struct VcsCartridge {
 
 impl VcsCartridge {
 
-    pub fn new(rom: &Vec<u8>) -> VcsCartridge {
+    pub fn new(rom: &[u8]) -> VcsCartridge {
         Self {
-            memory: rom.clone(),
+            memory: rom.to_owned(),
             name: String::from("VCS Cartridge"),
             has_super_chip: false,
             memory_offset: 0,

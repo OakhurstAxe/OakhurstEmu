@@ -5,13 +5,12 @@ pub struct VcsParameters {
     pub console_type: ConsoleType,
 }
 
-impl VcsParameters {
+impl Default for VcsParameters {
 
-    pub fn new() -> VcsParameters {
+    fn default() -> Self {
         Self {
             console_type: ConsoleType::NTSC,
         }
     }
-
 }
 

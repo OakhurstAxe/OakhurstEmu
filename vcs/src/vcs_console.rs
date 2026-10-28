@@ -37,7 +37,7 @@ impl VcsConsole {
             Ok(rom) => rom,
             Err(e) => panic!("Couldn't read ROM file! {}", e)
         };
-        let parameters: VcsParameters = VcsParameters::new();
+        let parameters: VcsParameters = VcsParameters::default();
         let console_type: VcsConsoleType = VcsConsoleType::new(parameters.console_type);
         let vcs_riot: VcsRiot = VcsRiot::new();
         let vcs_tia: VcsTia = VcsTia::new(&console_type);
