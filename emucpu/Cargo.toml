@@ -7,14 +7,6 @@ edition = "2024"
 name = "emucpu"
 path = "src/lib.rs"
 
-[[test]]
-name = "M6502_Address_Test"
-path = "src/tests/m6502address_tests.rs"
-
-[[test]]
-name = "M6502_Opcode_Test"
-path = "src/tests/m6502opcode_tests.rs"
-
 [dependencies]
 emumemory = { path = "../emumemory" }
 rstest = "0.28.0"

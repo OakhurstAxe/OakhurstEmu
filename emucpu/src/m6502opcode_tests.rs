@@ -1,8 +1,9 @@
 
 use rstest::rstest;
 
-use emucpu::{m6502::{AddressBus, DECIMAL_MODE, M6502, M6502AddressBus}, m6502_opcodes::*};
-use emucpu::m6502::{NEGATIVE_FLAG, OVERFLOW_FLAG, ZERO_FLAG, CARRY_FLAG};
+#[cfg(test)]
+use crate::m6502::*;
+use crate::m6502_opcodes::*;
 
 #[rstest]
 #[case(0x0E, 0x0E, 0x0E, 0, 0)]
@@ -613,6 +614,374 @@ fn test_opcode_sbc_no_decimal(
     opcode.step_0(&mut cpu, &mut addr);
     assert_eq!(cpu.accumulator, result);
     assert_eq!(cpu.status_register & OVERFLOW_FLAG, overflow_flag);
+    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag_out);
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+}
+
+#[rstest]
+#[case(0x80, 0x80, ZERO_FLAG, 0, CARRY_FLAG)]
+#[case(0x91, 0x04, 0, NEGATIVE_FLAG, CARRY_FLAG)]
+#[case(0x91, 0xA0, 0, NEGATIVE_FLAG, 0)]
+#[case(0x23, 0x17, 0, 0, CARRY_FLAG)]
+fn test_opcode_cmp(
+    #[case] accumulator: u8, 
+    #[case] byte: u8,
+    #[case] zero_flag: u8,
+    #[case] negative_flag: u8,
+    #[case] carry_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpCmp {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.accumulator = accumulator;
+    cpu.lookup_address.byte = byte;
+
+    opcode.step_0(&mut cpu, &mut addr);
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag);
+}
+
+#[rstest]
+#[case(0x80, 0x80, ZERO_FLAG, 0, CARRY_FLAG)]
+#[case(0x91, 0x04, 0, NEGATIVE_FLAG, CARRY_FLAG)]
+#[case(0x91, 0xA0, 0, NEGATIVE_FLAG, 0)]
+#[case(0x23, 0x17, 0, 0, CARRY_FLAG)]
+fn test_opcode_cpx(
+    #[case] register_x: u8, 
+    #[case] byte: u8,
+    #[case] zero_flag: u8,
+    #[case] negative_flag: u8,
+    #[case] carry_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpCpx {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.register_x = register_x;
+    cpu.lookup_address.byte = byte;
+
+    opcode.step_0(&mut cpu, &mut addr);
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag);
+}
+
+#[rstest]
+#[case(0x80, 0x80, ZERO_FLAG, 0, CARRY_FLAG)]
+#[case(0x91, 0x04, 0, NEGATIVE_FLAG, CARRY_FLAG)]
+#[case(0x91, 0xA0, 0, NEGATIVE_FLAG, 0)]
+#[case(0x23, 0x17, 0, 0, CARRY_FLAG)]
+fn test_opcode_cpy(
+    #[case] register_y: u8, 
+    #[case] byte: u8,
+    #[case] zero_flag: u8,
+    #[case] negative_flag: u8,
+    #[case] carry_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpCpy {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.register_y = register_y;
+    cpu.lookup_address.byte = byte;
+
+    opcode.step_0(&mut cpu, &mut addr);
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag);
+}
+
+#[rstest]
+#[case(0x80, 0xFF, ZERO_FLAG, 0)]
+#[case(0x91, 0x80, 0, NEGATIVE_FLAG)]
+#[case(0x23, 0x12, 0, 0)]
+fn test_opcode_inc(
+    #[case] address: u16, 
+    #[case] byte: u8,
+    #[case] zero_flag: u8,
+    #[case] negative_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpInc {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.lookup_address.address = address;
+    cpu.lookup_address.byte = byte;
+
+    opcode.step_0(&mut cpu, &mut addr);
+    opcode.step_1(&mut cpu, &mut addr);
+
+    assert_eq!(addr.address, address);
+    assert_eq!(addr.byte, byte.wrapping_add(1));
+    assert!(addr.write);
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+}
+
+#[rstest]
+#[case(0xFF, ZERO_FLAG, 0)]
+#[case(0x80, 0, NEGATIVE_FLAG)]
+#[case(0x12, 0, 0)]
+fn test_opcode_inx(
+    #[case] register_x: u8,
+    #[case] zero_flag: u8,
+    #[case] negative_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpInx {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.register_x = register_x;
+
+    opcode.step_0(&mut cpu, &mut addr);
+    opcode.step_1(&mut cpu, &mut addr);
+
+    assert_eq!(cpu.register_x, register_x.wrapping_add(1));
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+}
+
+#[rstest]
+#[case(0xFF, ZERO_FLAG, 0)]
+#[case(0x80, 0, NEGATIVE_FLAG)]
+#[case(0x12, 0, 0)]
+fn test_opcode_iny(
+    #[case] register_y: u8,
+    #[case] zero_flag: u8,
+    #[case] negative_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpIny {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.register_y = register_y;
+
+    opcode.step_0(&mut cpu, &mut addr);
+    opcode.step_1(&mut cpu, &mut addr);
+
+    assert_eq!(cpu.register_y, register_y.wrapping_add(1));
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+}
+
+#[rstest]
+#[case(0x80, 0x01, ZERO_FLAG, 0)]
+#[case(0x91, 0x81, 0, NEGATIVE_FLAG)]
+#[case(0x23, 0x12, 0, 0)]
+fn test_opcode_dec(
+    #[case] address: u16, 
+    #[case] byte: u8,
+    #[case] zero_flag: u8,
+    #[case] negative_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpDec {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.lookup_address.address = address;
+    cpu.lookup_address.byte = byte;
+
+    opcode.step_0(&mut cpu, &mut addr);
+    opcode.step_1(&mut cpu, &mut addr);
+
+    assert_eq!(addr.address, address);
+    assert_eq!(addr.byte, byte.wrapping_sub(1));
+    assert!(addr.write);
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+}
+
+#[rstest]
+#[case(0x01, ZERO_FLAG, 0)]
+#[case(0x82, 0, NEGATIVE_FLAG)]
+#[case(0x12, 0, 0)]
+fn test_opcode_dex(
+    #[case] register_x: u8,
+    #[case] zero_flag: u8,
+    #[case] negative_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpDex {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.register_x = register_x;
+
+    opcode.step_0(&mut cpu, &mut addr);
+    opcode.step_1(&mut cpu, &mut addr);
+
+    assert_eq!(cpu.register_x, register_x.wrapping_sub(1));
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+}
+
+#[rstest]
+#[case(0x01, ZERO_FLAG, 0)]
+#[case(0x82, 0, NEGATIVE_FLAG)]
+#[case(0x12, 0, 0)]
+fn test_opcode_dey(
+    #[case] register_y: u8,
+    #[case] zero_flag: u8,
+    #[case] negative_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpDey {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.register_y = register_y;
+
+    opcode.step_0(&mut cpu, &mut addr);
+    opcode.step_1(&mut cpu, &mut addr);
+
+    assert_eq!(cpu.register_y, register_y.wrapping_sub(1));
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+}
+
+#[rstest]
+#[case(0x00, 0x01, true, 0x1234, 0x02, 0, 0, 0)]
+#[case(0x01, 0x00, false, 0x1234, 0x02, 0, 0, 0)]
+#[case(0x81, 0x00, false, 0x1234, 0x02, CARRY_FLAG, 0, 0)]
+#[case(0x41, 0x00, false, 0x1234, 0x82, 0, NEGATIVE_FLAG, 0)]
+#[case(0x80, 0x00, false, 0x1234, 0x00, CARRY_FLAG, 0, ZERO_FLAG)]
+fn test_opcode_asl(
+    #[case] byte: u8,
+    #[case] accumulator: u8,
+    #[case] use_accumulator: bool,
+    #[case] address: u16,
+    #[case] result: u8,
+    #[case] carry_flag: u8,
+    #[case] negative_flag: u8,
+    #[case] zero_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpAsl {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.lookup_address.byte = byte;
+    cpu.accumulator = accumulator;
+    cpu.lookup_address.is_accumulator = use_accumulator;
+    cpu.lookup_address.address = address;
+
+    opcode.step_0(&mut cpu, &mut addr);
+
+    if use_accumulator {
+        assert_eq!(cpu.accumulator, result);
+    } else {
+        assert_eq!(addr.byte, result);
+        assert_eq!(addr.address, address);
+        assert!(addr.write);
+    }
+    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag);
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+}
+
+#[rstest]
+#[case(0x00, 0x80, true, 0x1234, 0x40, 0, 0, 0)]
+#[case(0x04, 0x00, false, 0x1234, 0x02, 0, 0, 0)]
+#[case(0x05, 0x00, false, 0x1234, 0x02, CARRY_FLAG, 0, 0)]
+#[case(0x01, 0x00, false, 0x1234, 0x00, CARRY_FLAG, 0, ZERO_FLAG)]
+fn test_opcode_lsr(
+    #[case] byte: u8,
+    #[case] accumulator: u8,
+    #[case] use_accumulator: bool,
+    #[case] address: u16,
+    #[case] result: u8,
+    #[case] carry_flag: u8,
+    #[case] negative_flag: u8,
+    #[case] zero_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpLsr {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.lookup_address.byte = byte;
+    cpu.accumulator = accumulator;
+    cpu.lookup_address.is_accumulator = use_accumulator;
+    cpu.lookup_address.address = address;
+
+    opcode.step_0(&mut cpu, &mut addr);
+
+    if use_accumulator {
+        assert_eq!(cpu.accumulator, result);
+    } else {
+        assert_eq!(addr.byte, result);
+        assert_eq!(addr.address, address);
+        assert!(addr.write);
+    }
+    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag);
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+}
+
+#[rstest]
+#[case(0x00, 0x01, 0, true, 0x1234, 0x02, 0, 0, 0)]
+#[case(0x01, 0x00, 0, false, 0x1234, 0x02, 0, 0, 0)]
+#[case(0x81, 0x00, 0, false, 0x1234, 0x02, CARRY_FLAG, 0, 0)]
+#[case(0x41, 0x00, 0, false, 0x1234, 0x82, 0, NEGATIVE_FLAG, 0)]
+#[case(0x80, 0x00, 0, false, 0x1234, 0x00, CARRY_FLAG, 0, ZERO_FLAG)]
+#[case(0x00, 0x00, CARRY_FLAG, false, 0x1234, 0x01, 0, 0, 0)]
+fn test_opcode_rol(
+    #[case] byte: u8,
+    #[case] accumulator: u8,
+    #[case] carry_flag_in: u8,
+    #[case] use_accumulator: bool,
+    #[case] address: u16,
+    #[case] result: u8,
+    #[case] carry_flag_out: u8,
+    #[case] negative_flag: u8,
+    #[case] zero_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpRol {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.lookup_address.byte = byte;
+    cpu.accumulator = accumulator;
+    cpu.lookup_address.is_accumulator = use_accumulator;
+    cpu.lookup_address.address = address;
+    cpu.status_register |= carry_flag_in;
+
+    opcode.step_0(&mut cpu, &mut addr);
+
+    if use_accumulator {
+        assert_eq!(cpu.accumulator, result);
+    } else {
+        assert_eq!(addr.byte, result);
+        assert_eq!(addr.address, address);
+        assert!(addr.write);
+    }
+    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag_out);
+    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
+    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+}
+
+#[rstest]
+#[case(0x00, 0x80, 0, true, 0x1234, 0x40, 0, 0, 0)]
+#[case(0x04, 0x00, 0, false, 0x1234, 0x02, 0, 0, 0)]
+#[case(0x05, 0x00, 0, false, 0x1234, 0x02, CARRY_FLAG, 0, 0)]
+#[case(0x01, 0x00, 0, false, 0x1234, 0x00, CARRY_FLAG, 0, ZERO_FLAG)]
+#[case(0x00, 0x00, CARRY_FLAG, false, 0x1234, 0x80, 0, NEGATIVE_FLAG, 0)]
+fn test_opcode_ror(
+    #[case] byte: u8,
+    #[case] accumulator: u8,
+    #[case] carry_flag_in: u8,
+    #[case] use_accumulator: bool,
+    #[case] address: u16,
+    #[case] result: u8,
+    #[case] carry_flag_out: u8,
+    #[case] negative_flag: u8,
+    #[case] zero_flag: u8)
+{
+    let opcode: &dyn CpuOperation = &CpuOpRor {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+    cpu.lookup_address.byte = byte;
+    cpu.accumulator = accumulator;
+    cpu.lookup_address.is_accumulator = use_accumulator;
+    cpu.lookup_address.address = address;
+    cpu.status_register |= carry_flag_in;
+
+    opcode.step_0(&mut cpu, &mut addr);
+
+    if use_accumulator {
+        assert_eq!(cpu.accumulator, result);
+    } else {
+        assert_eq!(addr.byte, result);
+        assert_eq!(addr.address, address);
+        assert!(addr.write);
+    }
     assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag_out);
     assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
     assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
