@@ -183,9 +183,23 @@ impl VcsBevy {
                 TextColor(Color::srgb(0.9, 0.9, 0.9)),
             )])
         )
-            .observe(|_activate: On<PointerPress>,mut vcs_console: ResMut<Vcs>| {
+            .observe(|_activate: On<PointerPress>,mut vcs_console: ResMut<Vcs>,
+                children_query: Query<&Children>, mut text_query: Query<&mut Text>| {
                 let is_color = !vcs_console.0.get_color();
                 vcs_console.0.set_color(is_color);
+
+                let button_entity = _activate.entity;
+                if let Ok(children) = children_query.get(button_entity) {
+                    for child in children.iter() {
+                        if let Ok(mut text) = text_query.get_mut(child) {
+                            if vcs_console.0.get_color() {
+                                text.0 = "Color".to_string(); // Update text value
+                            } else {
+                                text.0 = "B/W".to_string(); // Update text value
+                            }
+                        }
+                    }
+                }
             }
         );
 
@@ -204,13 +218,27 @@ impl VcsBevy {
             },                
             BackgroundColor(NORMAL_BUTTON),
             children![(
-                Text::new("Left Diff"),
+                Text::new("B"),
                 TextColor(Color::srgb(0.9, 0.9, 0.9)),
             )])
         )
-            .observe(|_activate: On<PointerPress>,mut vcs_console: ResMut<Vcs>| {
+            .observe(|_activate: On<PointerPress>,mut vcs_console: ResMut<Vcs>,
+                children_query: Query<&Children>, mut text_query: Query<&mut Text>| {
                 let difficulty = !vcs_console.0.get_difficulty_left();
                 vcs_console.0.set_difficulty_left(difficulty);
+
+                let button_entity = _activate.entity;
+                if let Ok(children) = children_query.get(button_entity) {
+                    for child in children.iter() {
+                        if let Ok(mut text) = text_query.get_mut(child) {
+                            if vcs_console.0.get_difficulty_left() {
+                                text.0 = "A".to_string(); // Update text value
+                            } else {
+                                text.0 = "B".to_string(); // Update text value
+                            }
+                        }
+                    }
+                }
             }
         );
 
@@ -233,9 +261,23 @@ impl VcsBevy {
                 TextColor(Color::srgb(0.9, 0.9, 0.9)),
             )])
         )
-            .observe(|_activate: On<PointerPress>,mut vcs_console: ResMut<Vcs>| {
+            .observe(|_activate: On<PointerPress>,mut vcs_console: ResMut<Vcs>,
+                children_query: Query<&Children>, mut text_query: Query<&mut Text>| {
                 let pause = !vcs_console.0.get_paused();
                 vcs_console.0.pause(pause);
+
+                let button_entity = _activate.entity;
+                if let Ok(children) = children_query.get(button_entity) {
+                    for child in children.iter() {
+                        if let Ok(mut text) = text_query.get_mut(child) {
+                            if vcs_console.0.get_paused() {
+                                text.0 = "Run".to_string(); // Update text value
+                            } else {
+                                text.0 = "Pause".to_string(); // Update text value
+                            }
+                        }
+                    }
+                }
             }
         );
 
@@ -254,13 +296,27 @@ impl VcsBevy {
             },                
             BackgroundColor(NORMAL_BUTTON),
             children![(
-                Text::new("Right Diff"),
+                Text::new("B"),
                 TextColor(Color::srgb(0.9, 0.9, 0.9)),
             )])
         )
-            .observe(|_activate: On<PointerPress>,mut vcs_console: ResMut<Vcs>| {
+            .observe(|_activate: On<PointerPress>,mut vcs_console: ResMut<Vcs>,
+                children_query: Query<&Children>, mut text_query: Query<&mut Text>| {
                 let difficulty = !vcs_console.0.get_difficulty_right();
                 vcs_console.0.set_difficulty_right(difficulty);
+
+                let button_entity = _activate.entity;
+                if let Ok(children) = children_query.get(button_entity) {
+                    for child in children.iter() {
+                        if let Ok(mut text) = text_query.get_mut(child) {
+                            if vcs_console.0.get_difficulty_right() {
+                                text.0 = "A".to_string(); // Update text value
+                            } else {
+                                text.0 = "B".to_string(); // Update text value
+                            }
+                        }
+                    }
+                }
             }
         );
 

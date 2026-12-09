@@ -123,6 +123,7 @@ fn neogeo_menu(
                     .add_filter("NEO GEO", &["zip"])
                     .pick_file();
                 if let Some(file) = files {                    
+                    info!("Selected NEO GEO ROM file: {:?}", file);
                     commands.insert_resource(NeoGeoRomFile::new(file.into_os_string().into_string().unwrap()));
                     next_state.set(EmuAppState::NeoGeoGame);
                 }
@@ -149,7 +150,8 @@ fn nes_menu(
                 let files = FileDialog::new()
                     .add_filter("NES", &["nes"])
                     .pick_file();
-                if let Some(file) = files {                    
+                if let Some(file) = files {
+                    info!("Selected NES ROM file: {:?}", file);
                     commands.insert_resource(NesRomFile::new(file.into_os_string().into_string().unwrap()));
                     next_state.set(EmuAppState::NesGame);
                 }
@@ -177,6 +179,7 @@ fn vcs_menu(
                     .add_filter("BIN", &["bin"])
                     .pick_file();
                 if let Some(file) = files {                    
+                    info!("Selected VCS ROM file: {:?}", file);
                     commands.insert_resource(VcsRomFile::new(file.into_os_string().into_string().unwrap()));
                     next_state.set(EmuAppState::VcsGame);
                 }

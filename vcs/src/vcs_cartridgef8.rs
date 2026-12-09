@@ -1,9 +1,30 @@
 
+use bevy::log::info;
 use emucpu::prelude::*;
 
 use crate::vcs_cartridge::{VcsCartridge, VcsCartridgeMapper};
 
 pub struct VcsCartridgeF8 {
+    has_super_chip: bool,
+}
+
+impl VcsCartridgeF8 {
+    pub fn new(has_super_chip: bool) -> Self {
+        VcsCartridgeF8 {
+            has_super_chip
+        }
+    }
+
+    fn set_bank(&mut self, location: u16, cart: &mut VcsCartridge) -> bool {
+        if location == 0x1FF8 || location == 0x0FF8 {
+            cart.memory_offset = 0x0000;
+            return true;
+        } else if location == 0x1FF9 || location == 0x0FF9 {
+            cart.memory_offset = 0x1000;
+            return true;
+        }
+        false
+    }
 }
 
 impl VcsCartridgeMapper for VcsCartridgeF8 {
@@ -12,16 +33,29 @@ impl VcsCartridgeMapper for VcsCartridgeF8 {
 
         let mut location = addr.address & 0x1FFF;
         let address_range = 0x1000..0x2000;
+        let ram_range = 0x1000..0x1100;
+
+        if self.set_bank(location, cart) {
+            return;
+        }
 
         if addr.write {
-            if address_range.contains(&location) {
-                eprintln!("Cannot write to VCS F8 cartridges");
+            if self.has_super_chip && ram_range.contains(&location) {
+                info!("F8 write to {:04X} with byte {:02X}", location, addr.byte);
+                cart.memory_ram[(location - 0x1000) as usize] = addr.byte;
+                addr.write = false;
             }
         }
         else {
             if address_range.contains(&location) {
+
+                if self.has_super_chip && ram_range.contains(&location) {
+                    addr.byte = cart.memory_ram[(location - 0x1000) as usize];
+                    return;
+                }
+
                 location -= 0x1000;
-                let _a_13_set = (0x2000 & location) > 0;
+                location += cart.memory_offset;
                 addr.byte = cart.memory[location as usize];
             }
         }

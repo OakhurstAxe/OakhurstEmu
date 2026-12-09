@@ -1,8 +1,11 @@
 
 
+use bevy::log::{error, info};
+
 use crate::vcs_cartridge::VcsCartridgeMapper;
 use crate::vcs_cartridge2k::VcsCartridge2k;
 use crate::vcs_cartridge4k::VcsCartridge4k;
+use crate::vcs_cartridgef6::VcsCartridgeF6;
 use crate::vcs_cartridgef8::VcsCartridgeF8;
 
 pub struct VcsCartridgeDetector {
@@ -13,92 +16,145 @@ impl VcsCartridgeDetector {
     pub fn detect_cartridge(image: &[u8]) 
         -> Box<dyn VcsCartridgeMapper> {
 
-        let size = image.len();
+        match image.len() {
+            2048 => {
+                if VcsCartridgeDetector::is_probably_cv(image) {
+                   error!("No CV cartridge mapper");
+                    panic!("No CV cartridge mapper");
+                } else {
+                    info!("VCS cartridge 2K");
+                    Box::new(VcsCartridge2k {})
+                }
+            }
+            4096 => {
+                if image[0..2048] == image[2048..4096] {
+                    if VcsCartridgeDetector::is_probably_cv(image) {
+                        error!("No CV cartridge mapper");
+                        panic!("No CV cartridge mapper");
+                    } else {
+                        info!("VCS cartridge 2K");
+                        Box::new(VcsCartridge2k {})
+                    }
+                } else {
+                    if VcsCartridgeDetector::is_probably_cv(image) {
+                        error!("No CV cartridge mapper");
+                        panic!("No CV cartridge mapper");
+                    }
+                    else if VcsCartridgeDetector::is_probably_4ksc(image) {
+                        error!("No 4kSC cartridge mapper");
+                        panic!("No 4kSC cartridge mapper");
+                    }
+                    else if VcsCartridgeDetector::is_probably_fc(image) {
+                        error!("No FC cartridge mapper");
+                        panic!("No FC cartridge mapper");
+                    }
+                    else if VcsCartridgeDetector::is_probably_gl(image) {
+                        error!("No GL cartridge mapper");
+                        panic!("No GL cartridge mapper");
+                    }
+                    else {
+                        info!("VCS cartridge 4K");
+                        Box::new(VcsCartridge4k{})
+                    }
+                }
+            }
+            8192 => {
+                // First check for *potential* F8
+                let constexpr1: Vec<u8> = vec![ 0x8D, 0xF9, 0x1F ]; // STA $1FF9
+                let constexpr2: Vec<u8> = vec![ 0x8D, 0xF9, 0xFF ]; // STA $FFF9
 
-        if (size <= 2048) || (size == 4096 && image[0..2048] == image[2048..4096])
-        {
-            if VcsCartridgeDetector::is_probably_cv(image) {
-                panic!("No CV cartridge mapper");
+                let f8: bool = VcsCartridgeDetector::search_for_bytes(image, constexpr1, 1) ||
+                    VcsCartridgeDetector::search_for_bytes(image, constexpr2, 1);
+
+                if VcsCartridgeDetector::is_probably_sc(image) {
+                    error!("No F8SC cartridge mapper");
+                    panic!("No F8SC cartridge mapper");
+                }
+                else if image[0..4096] == image[4096..8192] {
+                    Box::new(VcsCartridge4k{})
+                }
+                else if VcsCartridgeDetector::is_probably_e0(image) {
+                    error!("No E0 cartridge mapper");
+                    panic!("No E0 cartridge mapper");
+                }
+                else if VcsCartridgeDetector::is_probably_3ex(image) {
+                    error!("No 3EX cartridge mapper");
+                    panic!("No 3EX cartridge mapper");
+                }
+                else if VcsCartridgeDetector::is_probably_3e(image) {
+                    error!("No 3E cartridge mapper");
+                    panic!("No 3E cartridge mapper");
+                }
+                else if VcsCartridgeDetector::is_probably_3f(image) {
+                    error!("No 3F cartridge mapper");
+                    panic!("No 3F cartridge mapper");
+                }
+                else if VcsCartridgeDetector::is_probably_ua(image) {
+                    error!("No UA cartridge mapper");
+                    panic!("No UA cartridge mapper");
+                }
+                else if VcsCartridgeDetector::is_probably_0fa0(image) {
+                    error!("No 0FA0 cartridge mapper");
+                    panic!("No 0FA0 cartridge mapper");
+                }
+                else if VcsCartridgeDetector::is_probably_fe(image) && !f8 {
+                    error!("No FE cartridge mapper");
+                    panic!("No FE cartridge mapper");
+                }
+                else if VcsCartridgeDetector::is_probably_0840(image) {
+                    error!("No 0840 cartridge mapper");
+                    panic!("No 0840 cartridge mapper");
+                }
+                else if VcsCartridgeDetector::is_probably_e78k(image) {
+                    error!("No E78K cartridge mapper");
+                    panic!("No E78K cartridge mapper");
+                }
+                else if VcsCartridgeDetector::is_probably_wd(image) {
+                    error!("No WD cartridge mapper");
+                    panic!("No WD cartridge mapper");
+                }
+                else if VcsCartridgeDetector::is_probably_fc(image) {
+                    error!("No FC cartridge mapper");
+                    panic!("No FC cartridge mapper");
+                }
+                else if VcsCartridgeDetector::is_probably_03e0(image) {
+                    error!("No 03E0 cartridge mapper");
+                    panic!("No 03E0 cartridge mapper");
+                }
+                else {
+                    info!("VCS cartridge F8");
+                    Box::new(VcsCartridgeF8::new(false))
+                }
             }
-            else {
-                // Bankswitch::Type::_2K
-                return Box::new(VcsCartridge2k {});
+            16384 => {
+                if VcsCartridgeDetector::is_probably_sc(image) {
+                    error!("No F6SC cartridge mapper");
+                    panic!("No F6SC cartridge mapper");
+                } else if VcsCartridgeDetector::is_probably_e7(image) {
+                    error!("No E7 cartridge mapper");
+                    panic!("No E7 cartridge mapper");
+                } else if VcsCartridgeDetector::is_probably_fc(image) {
+                    error!("No FC cartridge mapper");
+                    panic!("No FC cartridge mapper");                    
+                } else if VcsCartridgeDetector::is_probably_3ex(image) {
+                    error!("No 3EX cartridge mapper");
+                    panic!("No 3EX cartridge mapper");                    
+                } else if VcsCartridgeDetector::is_probably_3e(image) {
+                    error!("No 3E cartridge mapper");
+                    panic!("No 3E cartridge mapper");                    
+                } else if VcsCartridgeDetector::is_probably_jane(image) {
+                    error!("No JANE cartridge mapper");
+                    panic!("No JANE cartridge mapper");                    
+                } else {
+                    Box::new(VcsCartridgeF6{})
+                }
             }
+            _ => {
+                error!("Unknown cartridge mapper");
+                panic!("Unknown cartridge mapper");
+            }
+
         }
-        else if size == 4096
-        {
-            if VcsCartridgeDetector::is_probably_cv(image) {
-                panic!("No CV cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_4ksc(image) {
-                panic!("No 4k SC cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_fc(image) {
-                panic!("No FC cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_gl(image) {
-                panic!("No GL cartridge mapper");
-            }
-            else {
-                return Box::new(VcsCartridge4k{});
-            }
-        }
-        else if size == 8192 {
-            // First check for *potential* F8
-            let constexpr1: Vec<u8> = vec![ 0x8D, 0xF9, 0x1F ]; // STA $1FF9
-            let constexpr2: Vec<u8> = vec![ 0x8D, 0xF9, 0xFF ]; // STA $FFF9
-
-            let f8: bool = VcsCartridgeDetector::search_for_bytes(image, constexpr1, 1) ||
-                VcsCartridgeDetector::search_for_bytes(image, constexpr2, 1);
-
-            if VcsCartridgeDetector::is_probably_sc(image) {
-                panic!("No F8SC cartridge mapper");
-            }
-            else if image[0..4096] == image[4096..8192] {
-                return Box::new(VcsCartridge4k{});                    
-            }
-            else if VcsCartridgeDetector::is_probably_e0(image) {
-                panic!("No E0 cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_3ex(image) {
-                panic!("No 3EX cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_3e(image) {
-                panic!("No 3E cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_3f(image) {
-                panic!("No 3F cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_ua(image) {
-                panic!("No UA cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_0fa0(image) {
-                panic!("No 0FA0 cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_fe(image) && !f8 {
-                panic!("No FE cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_0840(image) {
-                panic!("No 0840 cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_e78k(image) {
-                panic!("No E7 cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_wd(image) {
-                panic!("No WD cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_fc(image) {
-                panic!("No FC cartridge mapper");
-            }
-            else if VcsCartridgeDetector::is_probably_03e0(image) {
-                panic!("No 03E0 cartridge mapper");
-            }
-            else {
-                return Box::new(VcsCartridgeF8{});  
-            }
-        }
-
-        panic!("Unknown cartridge mapper");
 
     }
 
@@ -301,6 +357,34 @@ impl VcsCartridgeDetector {
         false
     }
 
+    fn is_probably_e7(image: &[u8]) -> bool {
+        // E7 cart bankswitching is triggered by accessing addresses
+        // $FE0 to $FE6 using absolute non-indexed addressing
+        // To eliminate false positives (and speed up processing), we
+        // search for only certain known signatures
+        // Thanks to "stella@casperkitty.com" for this advice
+        // These signatures are attributed to the MESS project
+        let constexpr1: Vec<u8> = vec![ 0xAD, 0xE2, 0xFF ]; // LDA $FFE4
+        let constexpr2: Vec<u8> = vec![ 0xAD, 0xE5, 0xFF ]; // LDA $FFE5
+        let constexpr3: Vec<u8> = vec![ 0xAD, 0xE5, 0x1F ]; // LDA $FFE6
+        let constexpr4: Vec<u8> = vec![ 0xAD, 0xE7, 0x1F ]; // LDA $FFE6
+        let constexpr5: Vec<u8> = vec![ 0x0C, 0xE7, 0x1F ]; // LDA $FFE6
+        let constexpr6: Vec<u8> = vec![ 0x8D, 0xE7, 0xFF ]; // LDA $FFE6
+        let constexpr7: Vec<u8> = vec![ 0x8D, 0xE7, 0x1F ]; // LDA $FFE6
+
+        if VcsCartridgeDetector::search_for_bytes(image, constexpr1, 1) ||
+            VcsCartridgeDetector::search_for_bytes(image, constexpr2, 1) ||
+            VcsCartridgeDetector::search_for_bytes(image, constexpr3, 1) ||
+            VcsCartridgeDetector::search_for_bytes(image, constexpr4, 1) ||
+            VcsCartridgeDetector::search_for_bytes(image, constexpr5, 1) ||
+            VcsCartridgeDetector::search_for_bytes(image, constexpr6, 1) ||
+            VcsCartridgeDetector::search_for_bytes(image, constexpr7, 1) {
+            return true;
+        }
+
+        false
+    }
+
     fn is_probably_e78k(image: &[u8]) -> bool {
         // E78K cart bankswitching is triggered by accessing addresses
         // $FE4 to $FE6 using absolute non-indexed addressing
@@ -353,6 +437,12 @@ impl VcsCartridgeDetector {
         }
 
         false
+    }
+
+    fn is_probably_jane(image: &[u8]) -> bool {
+        let constexpr: Vec<u8> = vec![ 0xad, 0xf1, 0xff, 0x60 ]; // LDA $0CB8
+
+        VcsCartridgeDetector::search_for_bytes(image, constexpr, 1)
     }
 
     fn is_probably_gl(image: &[u8]) -> bool {

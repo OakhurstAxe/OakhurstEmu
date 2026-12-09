@@ -7,6 +7,7 @@ pub struct VcsCartridge {
     pub memory: Vec<u8>,
     pub name: String,
     pub has_super_chip: bool,
+    pub memory_ram: Vec<u8>,
     pub memory_offset: u16,
 }
 
@@ -17,6 +18,7 @@ impl VcsCartridge {
             memory: rom.to_owned(),
             name: String::from("VCS Cartridge"),
             has_super_chip: false,
+            memory_ram: vec![0; 0x100],
             memory_offset: 0,
         }
     }

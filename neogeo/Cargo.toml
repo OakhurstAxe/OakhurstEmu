@@ -10,6 +10,6 @@ path = "src/lib.rs"
 [dependencies]
 emumemory = { path = "../emumemory" }
 emucpu = { path = "../emucpu" }
-bevy = { version = "0.20.0", default-features = false }
-zip = { version = " 9.0.5" }
+bevy = { version = "0.20.1", default-features = false }
+zip = { version = " 9.3.0" }
 

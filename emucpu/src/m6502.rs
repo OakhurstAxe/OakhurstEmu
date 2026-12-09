@@ -1,5 +1,6 @@
 
 use crate::m6502_address::{*};
+use crate::m6502_alu::M6502Alu;
 use crate::m6502_opcodes::{*};
 use crate::m6502_opcode_ticks::{*};
 
@@ -33,11 +34,13 @@ impl AddressBus {
 
     pub fn cpu_read(&mut self, address: u16) {
         self.address = address;
+        self.write = false;
         self.bus_state = M6502AddressBus::CpuRead;
     }
 
     pub fn addr_read(&mut self, address: u16) {
         self.address = address;
+        self.write = false;
         self.bus_state = M6502AddressBus::AddressRead;
     }
 
@@ -83,6 +86,7 @@ pub struct M6502 {
     pub is_nmi_set: bool,
     pub is_irq_set: bool,
     pub is_halted: bool,
+    pub alu: M6502Alu,
     _debug: u8,
 }
 
@@ -104,6 +108,7 @@ impl Default for M6502 {
             is_nmi_set: false,
             is_irq_set: false,
             is_halted: false,
+            alu: M6502Alu::new(),
             _debug: 0,          
         }
     }
@@ -334,6 +339,7 @@ impl M6502Runner {
         if addr.bus_state == M6502AddressBus::None {
             addr.address = self.cpu.prefetch_state.program_counter;
             addr.bus_state = M6502AddressBus::ReadOpCode;
+            addr.write = false;
         }
 
     }
