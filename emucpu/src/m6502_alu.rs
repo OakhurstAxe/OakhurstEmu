@@ -1,6 +1,3 @@
-use crate::m6502_alu::M6502AluOp::Decrement;
-
-
 
 #[derive(Default, Clone, Copy)]
 pub struct M6502Alu {
@@ -66,7 +63,7 @@ impl M6502Alu {
                 _ => 0,
             };
         if subtracting {
-            second = !self.data;
+            second = self.data ^ 0xFF;
         }
 
         let first_carry: bool =

@@ -689,42 +689,38 @@ impl CpuOperation for CpuOpAdc {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         let byte: u8 = cpu.lookup_address.byte;
 
-        let mut carry: u8 = 0;
-        if OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0 {
-            carry = 1;
-        }
-
-        let(value1, overflow1) = cpu.accumulator.overflowing_add(byte);
-        let(value2, overflow2) = value1.overflowing_add(carry);
-        let mut result = value2;
-
-        OpCodesUtils::set_zero(cpu, result);
+        let carry: bool = OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0;
+        cpu.alu.set_inputs(cpu.accumulator, byte, carry);
+        cpu.alu.execute(M6502AluOp::Add);
+        OpCodesUtils::set_status_flag(cpu, ZERO_FLAG, cpu.alu.zero);
+        OpCodesUtils::set_status_flag(cpu, NEGATIVE_FLAG, cpu.alu.negative);
+        OpCodesUtils::set_status_flag(cpu, OVERFLOW_FLAG, cpu.alu.overflow);
 
         if OpCodesUtils::get_status_flag(cpu, DECIMAL_MODE) == 0 {
-            OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, overflow1 || overflow2);
-            let overflow_flag = (result ^ cpu.accumulator) & (result ^ byte) & 0x80 > 0;
-            OpCodesUtils::set_status_flag(cpu, OVERFLOW_FLAG, overflow_flag);
-            OpCodesUtils::set_negative(cpu, result);
+            cpu.accumulator = cpu.alu.result;
+            OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, cpu.alu.carry_out);
         }
-        else {
-            result = (cpu.accumulator & 0x0F).wrapping_add(byte & 0x0F).wrapping_add(carry);
-            if result >= 0x0A {
-                result = (result.wrapping_add(0x06) & 0x0F).wrapping_add(0x10);
+        else {            
+            cpu.alu.set_inputs(cpu.accumulator & 0x0F, byte & 0x0F, carry);
+            cpu.alu.execute(M6502AluOp::Add);
+
+            let mut low_result = cpu.alu.result & 0x0F;
+            let half_carry = cpu.alu.result >= 0x0A;
+
+            cpu.alu.set_inputs((cpu.accumulator & 0xF0) >> 4, (byte & 0xF0) >> 4, half_carry);
+            cpu.alu.execute(M6502AluOp::Add);
+            let mut high_result = (cpu.alu.result << 4) & 0xF0;
+            OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, cpu.alu.result >= 0x0A);
+
+            if low_result & 0x0F>= 0x0A {
+                low_result = low_result.wrapping_add(0x06) & 0x0F;
             }
-            let (value3, overflow3) = result.overflowing_add(cpu.accumulator & 0xF0);
-            let (value4, overflow4) = value3.overflowing_add(byte & 0xF0);
-            result = value4;
-            OpCodesUtils::set_negative(cpu, result);
-            let overflow_flag = (result ^ cpu.accumulator) & (result ^ byte) & 0x80 > 0;
-            OpCodesUtils::set_status_flag(cpu, OVERFLOW_FLAG, overflow_flag);
-            let mut overflow5 = false;
-            if result >= 0xA0 {
-                result = result.wrapping_add(0x60);
-                overflow5 = true;
+            if high_result >= 0xA0 {
+                high_result = high_result.wrapping_add(0x60) & 0xF0;
             }
-            OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, overflow3 || overflow4 || overflow5);
+
+            cpu.accumulator = (high_result & 0xF0) | (low_result & 0x0F);
         }
-        cpu.accumulator = result;
         true
     }
 }
@@ -748,34 +744,41 @@ impl CpuOperation for CpuOpAdcNoDecimal {
 pub(crate) struct CpuOpSbc {}
 impl CpuOperation for CpuOpSbc {
 
-    fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
-        let value: u8 = !cpu.lookup_address.byte;
-        let mut carry: u8 = 0;
-        if OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0 {
-            carry = 1;
-        }
-        let (result_temp, overflow1) = cpu.accumulator.overflowing_add(value);
-        let (mut result, overflow2) = result_temp.overflowing_add(carry);
-        OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, overflow1 || overflow2);
- 
-        let overflow_flag = (result ^ cpu.accumulator) & (result ^ value) & 0x80 > 0;
-        OpCodesUtils::set_status_flag(cpu, OVERFLOW_FLAG, overflow_flag);
-        OpCodesUtils::set_negative_zero(cpu, result);
+    fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        let byte: u8 = cpu.lookup_address.byte;
 
-        if OpCodesUtils::get_status_flag(cpu, DECIMAL_MODE) != 0 {
-            let byte = !value;
-            let mut al = (cpu.accumulator & 0x0F).wrapping_sub(byte & 0x0F).wrapping_add(carry)
-                .wrapping_sub(1);
-            if al & 0x80 > 0 {
-                al = (al.wrapping_sub(0x06) & 0x0F).wrapping_sub(0x10);
-            }
-            result = (cpu.accumulator & 0xF0).wrapping_sub(byte & 0xF0).wrapping_add(al);
-            if result & 0x80 > 0 {
-                result = result.wrapping_sub(0x60);
-            }
-        }
+        let carry: bool = OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0;
+        cpu.alu.set_inputs(cpu.accumulator, byte, carry);
+        cpu.alu.execute(M6502AluOp::Subtract);
+        OpCodesUtils::set_status_flag(cpu, ZERO_FLAG, cpu.alu.zero);
+        OpCodesUtils::set_status_flag(cpu, NEGATIVE_FLAG, cpu.alu.negative);
+        OpCodesUtils::set_status_flag(cpu, OVERFLOW_FLAG, cpu.alu.overflow);
 
-        cpu.accumulator = result;
+        if OpCodesUtils::get_status_flag(cpu, DECIMAL_MODE) == 0 {
+            cpu.accumulator = cpu.alu.result;
+            OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, cpu.alu.carry_out);
+        }
+        else {
+            cpu.alu.set_inputs(cpu.accumulator & 0x0F, byte & 0x0F, carry);
+            cpu.alu.execute(M6502AluOp::Subtract);
+
+            let mut low_result = cpu.alu.result & 0x0F;
+            let half_carry = low_result >= 0x0A;
+
+            cpu.alu.set_inputs((cpu.accumulator & 0xF0) >> 4, (byte & 0xF0) >> 4, !half_carry);
+            cpu.alu.execute(M6502AluOp::Subtract);
+            let mut high_result = (cpu.alu.result << 4) & 0xF0;
+            OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, cpu.alu.carry_out);
+
+            if low_result >= 0x0A {
+                low_result = low_result.wrapping_sub(0x06) & 0x0F;
+            }
+            if high_result >= 0xA0 {
+                high_result = high_result.wrapping_sub(0x60) & 0xF0;
+            }
+
+            cpu.accumulator = (high_result & 0xF0) | (low_result & 0x0F);
+        }
         true
     }
 }

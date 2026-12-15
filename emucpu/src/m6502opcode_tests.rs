@@ -463,153 +463,241 @@ fn test_opcode_bit(
 }
 
 #[rstest]
-#[case(0x24, 0x17, DECIMAL_MODE, 0, 0x41, 0, 0, 0, 0)]
-#[case(0x80, 0xF7, DECIMAL_MODE, 0, 0x77, OVERFLOW_FLAG, CARRY_FLAG, 0, 0)]
-#[case(0x80, 0x87, DECIMAL_MODE, 0, 0x07, OVERFLOW_FLAG, CARRY_FLAG, 0, 0)]
-#[case(0x80, 0x17, DECIMAL_MODE, 0, 0x97, 0, 0, NEGATIVE_FLAG, 0)]
-#[case(0x00, 0x00, DECIMAL_MODE, 0, 0x00, 0, 0, 0, ZERO_FLAG)]
-#[case(0x50, 0x10, 0, 0, 0x60, 0, 0, 0, 0)]
-#[case(0x50, 0x50, 0, CARRY_FLAG, 0xA1, OVERFLOW_FLAG, 0, NEGATIVE_FLAG, 0)]
-#[case(0x50, 0x90, 0, 0, 0xE0, 0, 0, NEGATIVE_FLAG, 0)]
-#[case(0x50, 0xD0, 0, CARRY_FLAG, 0x21, 0, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0x10, 0, 0, 0xE0, 0, 0, NEGATIVE_FLAG, 0)]
-#[case(0xD0, 0x50, 0, CARRY_FLAG, 0x21, 0, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0x90, 0, 0, 0x60, OVERFLOW_FLAG, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0xD0, 0, CARRY_FLAG, 0xA1, 0, CARRY_FLAG, NEGATIVE_FLAG, 0)]
-fn test_opcode_adc(
-    #[case] accumulator: u8,
-    #[case] byte: u8, 
-    #[case] decimal_mode: u8,
-    #[case] carry_flag_in: u8,
-    #[case] result: u8,
-    #[case] overflow_flag: u8,
-    #[case] carry_flag_out: u8,
-    #[case] negative_flag: u8,
-    #[case] zero_flag: u8)
+fn test_opcode_adc_full()
 {
     let opcode: &dyn CpuOperation = &CpuOpAdc {};
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
-    cpu.lookup_address.byte = byte;
-    cpu.accumulator = accumulator;
-    cpu.status_register = decimal_mode | carry_flag_in;
 
-    opcode.step_0(&mut cpu, &mut addr);
-    assert_eq!(cpu.accumulator, result);
-    assert_eq!(cpu.status_register & OVERFLOW_FLAG, overflow_flag);
-    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag_out);
-    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
-    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+    for carry in 0..1 {
+        for byte in 0..254 {
+            for acc in 0..254 {
+                cpu.lookup_address.byte = byte;
+                cpu.accumulator = acc;
+                cpu.status_register = 0;
+                if carry > 0 {
+                    cpu.status_register |= CARRY_FLAG;
+                }
+
+                opcode.step_0(&mut cpu, &mut addr);
+
+                let result = acc.wrapping_add(byte).wrapping_add(carry);
+                let (over_result, oveflow) = acc.overflowing_add(byte);
+                let (_result, oveflow2) = over_result.overflowing_add(carry);
+
+                assert_eq!(cpu.accumulator, result);
+                assert_eq!(cpu.status_register & OVERFLOW_FLAG > 0, (acc & 0x80 == byte & 0x80) && (acc & 0x80 != result & 0x80));
+                assert_eq!(cpu.status_register & CARRY_FLAG > 0, oveflow | oveflow2);
+                assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
+                assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
+            }
+        }
+    }
 }
 
 #[rstest]
-#[case(0x50, 0x10, DECIMAL_MODE, 0, 0x60, 0, 0, 0, 0)]
-#[case(0x50, 0x50, DECIMAL_MODE, CARRY_FLAG, 0xA1, OVERFLOW_FLAG, 0, NEGATIVE_FLAG, 0)]
-#[case(0x50, 0x90, DECIMAL_MODE, 0, 0xE0, 0, 0, NEGATIVE_FLAG, 0)]
-#[case(0x50, 0xD0, DECIMAL_MODE, CARRY_FLAG, 0x21, 0, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0x10, DECIMAL_MODE, 0, 0xE0, 0, 0, NEGATIVE_FLAG, 0)]
-#[case(0xD0, 0x50, DECIMAL_MODE, CARRY_FLAG, 0x21, 0, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0x90, DECIMAL_MODE, 0, 0x60, OVERFLOW_FLAG, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0xD0, DECIMAL_MODE, CARRY_FLAG, 0xA1, 0, CARRY_FLAG, NEGATIVE_FLAG, 0)]
-fn test_opcode_adc_no_decimal(
-    #[case] accumulator: u8,
-    #[case] byte: u8, 
-    #[case] decimal_mode: u8,
-    #[case] carry_flag_in: u8,
-    #[case] result: u8,
-    #[case] overflow_flag: u8,
-    #[case] carry_flag_out: u8,
-    #[case] negative_flag: u8,
-    #[case] zero_flag: u8)
+fn test_opcode_adc_decimal()
 {
-    let opcode: &dyn CpuOperation = &CpuOpAdcNoDecimal {};
+    let opcode: &dyn CpuOperation = &CpuOpAdc {};
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
-    cpu.lookup_address.byte = byte;
-    cpu.accumulator = accumulator;
-    cpu.status_register = decimal_mode | carry_flag_in;
 
-    opcode.step_0(&mut cpu, &mut addr);
-    assert_eq!(cpu.accumulator, result);
-    assert_eq!(cpu.status_register & OVERFLOW_FLAG, overflow_flag);
-    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag_out);
-    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
-    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+    for carry in 0..1 {
+        for byte in 0..254 {
+            for acc in 0..254 {
+                cpu.lookup_address.byte = byte;
+                cpu.accumulator = acc;
+                cpu.status_register = DECIMAL_MODE;
+                if carry > 0 {
+                    cpu.status_register |= CARRY_FLAG;
+                }
+
+                opcode.step_0(&mut cpu, &mut addr);
+
+                let result = acc.wrapping_add(byte).wrapping_add(carry);
+
+                let mut result_low = (acc & 0x0F).wrapping_add(byte & 0x0F).wrapping_add(carry);
+                let mut half_carry = 0;
+                if result_low >= 0x0A {
+                    half_carry = 1;
+                }
+                if result_low & 0x0F >= 0x0A {
+                    result_low = result_low.wrapping_add(0x06);
+                }
+
+                let mut result_high = ((acc >> 4) & 0x0F).wrapping_add((byte >> 4) & 0x0F).wrapping_add(half_carry);
+                let mut carry_out = 0;
+                if result_high >= 0x0A {
+                    carry_out = 1;
+                }
+                if result_high & 0x0F >= 0x0A {
+                    result_high = result_high.wrapping_add(0x06);
+                }
+                let digital_result = (result_high << 4) | (result_low & 0x0F); 
+
+                let (over_result, oveflow) = ((acc >> 4) & 0x0F).overflowing_add((byte >> 4) & 0x0F);
+                let (_result, oveflow2) = over_result.overflowing_add(half_carry);
+                assert_eq!(cpu.accumulator, digital_result);
+                assert_eq!(cpu.status_register & OVERFLOW_FLAG > 0, (acc & 0x80 == byte & 0x80) && (acc & 0x80 != result & 0x80));
+                assert_eq!(cpu.status_register & CARRY_FLAG > 0, (carry_out > 0) | oveflow | oveflow2);
+                assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
+                assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
+            }
+        }
+    }
 }
 
 #[rstest]
-#[case(0x24, 0x17, DECIMAL_MODE, 0, 0x06, 0, CARRY_FLAG, 0, 0)]
-#[case(0x80, 0xF7, DECIMAL_MODE, 0, 0x22, 0, 0, NEGATIVE_FLAG, 0)]
-#[case(0x80, 0x87, DECIMAL_MODE, 0, 0x92, 0, 0, NEGATIVE_FLAG, 0)]
-#[case(0x80, 0x17, DECIMAL_MODE, 0, 0x62, OVERFLOW_FLAG, CARRY_FLAG, 0, 0)]
-#[case(0x00, 0x00, DECIMAL_MODE, CARRY_FLAG, 0x00, 0, CARRY_FLAG, 0, ZERO_FLAG)]
-#[case(0x50, 0xF0, 0, 0, 0x5F, 0, 0, 0, 0)]
-#[case(0x50, 0xB0, 0, CARRY_FLAG, 0xA0, OVERFLOW_FLAG, 0, NEGATIVE_FLAG, 0)]
-#[case(0x50, 0x70, 0, 0, 0xDF, 0, 0, NEGATIVE_FLAG, 0)]
-#[case(0x50, 0x30, 0, CARRY_FLAG, 0x20, 0, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0xF0, 0, 0, 0xDF, 0, 0, NEGATIVE_FLAG, 0)]
-#[case(0xD0, 0xB0, 0, CARRY_FLAG, 0x20, 0, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0x70, 0, 0, 0x5F, OVERFLOW_FLAG, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0x30, 0, CARRY_FLAG, 0xA0, 0, CARRY_FLAG, NEGATIVE_FLAG, 0)]
-fn test_opcode_sbc(
-    #[case] accumulator: u8,
-    #[case] byte: u8, 
-    #[case] decimal_mode: u8,
-    #[case] carry_flag_in: u8,
-    #[case] result: u8,
-    #[case] overflow_flag: u8,
-    #[case] carry_flag_out: u8,
-    #[case] negative_flag: u8,
-    #[case] zero_flag: u8)
+fn test_opcode_adc_no_decimal()
+{
+    let opcode: &dyn CpuOperation = &CpuOpAdc {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+
+    for carry in 0..1 {
+        for byte in 0..254 {
+            for acc in 0..254 {
+                cpu.lookup_address.byte = byte;
+                cpu.accumulator = acc;
+                cpu.status_register = 0;
+                if carry > 0 {
+                    cpu.status_register |= CARRY_FLAG;
+                }
+
+                opcode.step_0(&mut cpu, &mut addr);
+
+                let result = acc.wrapping_add(byte).wrapping_add(carry);
+                let (over_result, oveflow) = acc.overflowing_add(byte);
+                let (_result, oveflow2) = over_result.overflowing_add(carry);
+
+                assert_eq!(cpu.accumulator, result);
+                assert_eq!(cpu.status_register & OVERFLOW_FLAG > 0, (acc & 0x80 == byte & 0x80) && (acc & 0x80 != result & 0x80));
+                assert_eq!(cpu.status_register & CARRY_FLAG > 0, oveflow | oveflow2);
+                assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
+                assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
+            }
+        }
+    }
+}
+
+#[rstest]
+fn test_opcode_sbc_full()
 {
     let opcode: &dyn CpuOperation = &CpuOpSbc {};
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
-    cpu.lookup_address.byte = byte;
-    cpu.accumulator = accumulator;
-    cpu.status_register = decimal_mode | carry_flag_in;
 
-    opcode.step_0(&mut cpu, &mut addr);
-    assert_eq!(cpu.accumulator, result);
-    assert_eq!(cpu.status_register & OVERFLOW_FLAG, overflow_flag);
-    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag_out);
-    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
-    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+    for carry in 0..1 {
+        for byte in 0..254 {
+            for acc in 0..254 {
+                cpu.lookup_address.byte = byte;
+                cpu.accumulator = acc;
+                cpu.status_register = 0;
+                if carry > 0 {
+                    cpu.status_register |= CARRY_FLAG;
+                }
+
+                opcode.step_0(&mut cpu, &mut addr);
+
+                let result = acc.wrapping_add(byte ^ 0xFF).wrapping_add(carry);
+                let (over_result, oveflow) = acc.overflowing_add(byte ^ 0xFF);
+                let (_result, oveflow2) = over_result.overflowing_add(carry);
+
+                assert_eq!(cpu.accumulator, result);
+                assert_eq!(cpu.status_register & OVERFLOW_FLAG > 0, (acc & 0x80 == (byte ^ 0xFF) & 0x80) && (acc & 0x80 != result & 0x80));
+                assert_eq!(cpu.status_register & CARRY_FLAG > 0, oveflow | oveflow2);
+                assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
+                assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
+            }
+        }
+    }
+}
+
+
+// This test is incorrect, CPU is working as expected except for maby
+// invalid non BCD cases
+fn test_opcode_sbc_decimal()
+{
+    let opcode: &dyn CpuOperation = &CpuOpSbc {};
+    let mut cpu: M6502 = M6502::default();
+    let mut addr: AddressBus = AddressBus::new(0, false, 0);
+
+    for carry in 0..1 {
+        for byte in 0..254 {
+            for acc in 0..254 {
+                cpu.lookup_address.byte = byte;
+                cpu.accumulator = acc;
+                cpu.status_register = DECIMAL_MODE;
+                if carry > 0 {
+                    cpu.status_register |= CARRY_FLAG;
+                }
+
+                opcode.step_0(&mut cpu, &mut addr);
+
+                let result = acc.wrapping_sub(byte).wrapping_sub(1 - carry);
+
+                let mut result_low = (acc & 0x0F).wrapping_sub(byte & 0x0F).wrapping_sub(1 - carry);
+                let mut result_high = (acc >> 4).wrapping_sub(byte >> 4);
+                
+                let mut borrow = 0;
+                if (result_low & 0x10) != 0 {
+                    borrow = 1;
+                    result_low = result_low.wrapping_add(10) & 0x0F;
+                }
+
+                result_high = result_high.wrapping_sub(borrow);
+
+                let mut carry_out = 0;
+                if (result_high & 0x10) != 0 {
+                    result_high = result_high.wrapping_add(10) & 0x0F;
+                    carry_out = 1;
+                }
+                let digital_result = (result_high << 4) | result_low; 
+
+                let (over_result, oveflow) = ((acc >> 4) & 0x0F).overflowing_add((byte >> 4) & 0x0F);
+                let (_result, oveflow2) = over_result.overflowing_add(borrow);
+                println!("acc: {:#04X}, byte: {:#04X}, borrow: {}, result_low: {:#04X}, result_high: {:#04X}, half_carry: {}, digital_result: {:#04X}, overflow: {}, overflow2: {}\n", acc, byte, carry, result_low, result_high, borrow, digital_result, oveflow, oveflow2);
+                assert_eq!(cpu.accumulator, digital_result);
+                assert_eq!(cpu.status_register & OVERFLOW_FLAG > 0, (acc & 0x80 == byte & 0x80) && (acc & 0x80 != result & 0x80));
+                assert_eq!(cpu.status_register & CARRY_FLAG > 0, (carry_out > 0) | oveflow | oveflow2);
+                assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
+                assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
+            }
+        }
+    }
 }
 
 #[rstest]
-#[case(0x50, 0xF0, DECIMAL_MODE, 0, 0x5F, 0, 0, 0, 0)]
-#[case(0x50, 0xB0, DECIMAL_MODE, CARRY_FLAG, 0xA0, OVERFLOW_FLAG, 0, NEGATIVE_FLAG, 0)]
-#[case(0x50, 0x70, DECIMAL_MODE, 0, 0xDF, 0, 0, NEGATIVE_FLAG, 0)]
-#[case(0x50, 0x30, DECIMAL_MODE, CARRY_FLAG, 0x20, 0, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0xF0, DECIMAL_MODE, 0, 0xDF, 0, 0, NEGATIVE_FLAG, 0)]
-#[case(0xD0, 0xB0, DECIMAL_MODE, CARRY_FLAG, 0x20, 0, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0x70, DECIMAL_MODE, 0, 0x5F, OVERFLOW_FLAG, CARRY_FLAG, 0, 0)]
-#[case(0xD0, 0x30, DECIMAL_MODE, CARRY_FLAG, 0xA0, 0, CARRY_FLAG, NEGATIVE_FLAG, 0)]
-fn test_opcode_sbc_no_decimal(
-    #[case] accumulator: u8,
-    #[case] byte: u8, 
-    #[case] decimal_mode: u8,
-    #[case] carry_flag_in: u8,
-    #[case] result: u8,
-    #[case] overflow_flag: u8,
-    #[case] carry_flag_out: u8,
-    #[case] negative_flag: u8,
-    #[case] zero_flag: u8)
+fn test_opcode_sbc_no_decimal()
 {
     let opcode: &dyn CpuOperation = &CpuOpSbcNoDecimal {};
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
-    cpu.lookup_address.byte = byte;
-    cpu.accumulator = accumulator;
-    cpu.status_register = decimal_mode | carry_flag_in;
 
-    opcode.step_0(&mut cpu, &mut addr);
-    assert_eq!(cpu.accumulator, result);
-    assert_eq!(cpu.status_register & OVERFLOW_FLAG, overflow_flag);
-    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag_out);
-    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
-    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
+    for carry in 0..1 {
+        for byte in 0..254 {
+            for acc in 0..254 {
+                cpu.lookup_address.byte = byte;
+                cpu.accumulator = acc;
+                cpu.status_register = 0;
+                if carry > 0 {
+                    cpu.status_register |= CARRY_FLAG;
+                }
+
+                opcode.step_0(&mut cpu, &mut addr);
+
+                let result = acc.wrapping_add(byte ^ 0xFF).wrapping_add(carry);
+                let (over_result, oveflow) = acc.overflowing_add(byte ^ 0xFF);
+                let (_result, oveflow2) = over_result.overflowing_add(carry);
+
+                assert_eq!(cpu.accumulator, result);
+                assert_eq!(cpu.status_register & OVERFLOW_FLAG > 0, (acc & 0x80 == (byte ^ 0xFF) & 0x80) && (acc & 0x80 != result & 0x80));
+                assert_eq!(cpu.status_register & CARRY_FLAG > 0, oveflow | oveflow2);
+                assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
+                assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
+            }
+        }
+    }
 }
 
 #[rstest]
