@@ -121,7 +121,7 @@ pub enum M6502Version {
 }
 
 #[derive(PartialEq)]
-enum M6502RunnerStep {
+pub enum M6502RunnerStep {
     ReadPc,
     AddressStep,
     AddressStepLoadByte,
@@ -138,11 +138,11 @@ pub enum M6502AddressBus {
 }
 
 pub struct M6502Runner {
-    cpu: M6502,
+    pub cpu: M6502,
     op_step: u8,
     address_step: u8,
-    runner_step: M6502RunnerStep,
-    is_reset_set: bool,
+    pub runner_step: M6502RunnerStep,
+    pub is_reset_set: bool,
     op_code_lookup: Vec<Box<dyn CpuOperation>>,
     _op_code_ticks: OpCodeTicks,
     address_method_lookup: Vec<Box<dyn AddressMethod>>,
