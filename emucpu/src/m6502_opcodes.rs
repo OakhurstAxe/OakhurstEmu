@@ -1021,14 +1021,15 @@ impl CpuOperation for CpuOpRol {
         cpu.lookup_address.byte = cpu.alu.result;
 
         if cpu.lookup_address.is_accumulator {
-            cpu.accumulator = cpu.lookup_address.byte;
+            cpu.accumulator = cpu.alu.result;
             return true;
         } else {
-            addr.addr_write(cpu.lookup_address.address, cpu.lookup_address.byte);
+            addr.addr_write(cpu.lookup_address.address, byte);
         }
         false
     }
-    fn step_1(&self, _cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
+    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        addr.addr_write(cpu.lookup_address.address, cpu.alu.result);
         true
     }
 }
@@ -1088,6 +1089,7 @@ impl CpuOperation for CpuOpJsr {
     // dummy read stack
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.lookup_address.address = addr.byte as u16;
+        addr.addr_read(cpu.stack_pointer_page + cpu.stack_pointer);
         false
     }
     // push pc high to stack

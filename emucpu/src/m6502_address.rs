@@ -39,7 +39,7 @@ impl AddressOpCodes {
         op_code_lookup[0x1b] = Box::new(AddressMethodAbsoluteY {});
         op_code_lookup[0x1c] = Box::new(AddressMethodAbsoluteX {});
         op_code_lookup[0x1d] = Box::new(AddressMethodAbsoluteX {});
-        op_code_lookup[0x1e] = Box::new(AddressMethodAbsoluteX {});
+        op_code_lookup[0x1e] = Box::new(AddressMethodAbsoluteXReadModifyWrite {});
         op_code_lookup[0x1f] = Box::new(AddressMethodAbsoluteX {});
 
         op_code_lookup[0x20] = Box::new(AddressMethodNull {});
@@ -339,7 +339,7 @@ pub struct AddressMethodImmediate {}
 impl AddressMethod for AddressMethodImmediate {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         addr.cpu_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter += 1;
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         true
     }
 }
@@ -361,10 +361,10 @@ pub struct AddressMethodZeroX {}
 impl AddressMethod for AddressMethodZeroX {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter += 1;
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         false
     }
-    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+    fn step_1(&self, _cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         addr.cpu_read((addr.byte) as u16);
         false
     }
@@ -378,7 +378,7 @@ pub struct AddressMethodZeroY {}
 impl AddressMethod for AddressMethodZeroY {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter += 1;
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -394,13 +394,13 @@ pub struct AddressMethodAbsolute {}
 impl AddressMethod for AddressMethodAbsolute {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter += 1;
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.lookup_address.address = addr.byte as u16;
         addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter += 1;
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         false
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -430,16 +430,44 @@ impl AddressMethod for AddressMethodAbsoluteX {
         cpu.alu.execute(M6502AluOp::Add);
         cpu.lookup_address.address = (cpu.lookup_address.address & 0xFF00) | cpu.alu.result as u16;
 
-        // This passes the 6502 tests
+        if cpu.alu.carry_out {
+            addr.addr_read(cpu.lookup_address.address);
+            return false;
+        }
+        addr.cpu_read(cpu.lookup_address.address);
+        true
+    }
+    fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        cpu.alu.set_inputs(((cpu.lookup_address.address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
+        cpu.alu.execute(M6502AluOp::Add);
+        cpu.lookup_address.address = (cpu.alu.result as u16) << 8 | cpu.lookup_address.address & 0x00FF;
+        addr.cpu_read(cpu.lookup_address.address);
+        true
+    }
+}
+
+pub struct AddressMethodAbsoluteXReadModifyWrite {}
+impl AddressMethod for AddressMethodAbsoluteXReadModifyWrite {
+    fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        addr.addr_read(cpu.current_state.program_counter);
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        false
+    }
+    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        cpu.lookup_address.address = addr.byte as u16;
+        addr.addr_read(cpu.current_state.program_counter);
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        false
+    }
+    fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        // If jumping to another page, it reads without overflow and takes additional tick
+        cpu.lookup_address.address = (addr.byte as u16) << 8 | cpu.lookup_address.address & 0x00FF;
+        cpu.alu.set_inputs((cpu.lookup_address.address & 0x00FF) as u8, cpu.register_x, false);
+        cpu.alu.execute(M6502AluOp::Add);
+        cpu.lookup_address.address = (cpu.lookup_address.address & 0xFF00) | cpu.alu.result as u16;
+
         addr.addr_read(cpu.lookup_address.address);
         false
-        // This is how it is supposed to work
-        //if cpu.alu.carry_out {
-        //    addr.addr_read(cpu.lookup_address.address);
-        //    return false;
-        //}
-        //addr.cpu_read(cpu.lookup_address.address);
-        //true
     }
     fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.alu.set_inputs(((cpu.lookup_address.address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
@@ -454,30 +482,32 @@ pub struct AddressMethodAbsoluteY {}
 impl AddressMethod for AddressMethodAbsoluteY {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter += 1;
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.lookup_address.address = addr.byte as u16;
         addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter += 1;
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         false
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         // If jumping to another page, it reads without overflow and takes additional tick
-        cpu.lookup_address.address += (addr.byte as u16) << 8;
-        if cpu.lookup_address.address & 0xff00 != (cpu.lookup_address.address.wrapping_add(cpu.register_y as u16)) & 0xff00 {
-            let dummy_read = (cpu.lookup_address.address.wrapping_add(cpu.register_y as u16) & 0x00ff) +
-                (cpu.lookup_address.address & 0xff00);
-            addr.addr_read(dummy_read);
-            cpu.lookup_address.address = cpu.lookup_address.address.wrapping_add(cpu.register_y as u16);
+        cpu.lookup_address.address = (addr.byte as u16) << 8 | cpu.lookup_address.address & 0x00FF;
+        cpu.alu.set_inputs((cpu.lookup_address.address & 0x00FF) as u8, cpu.register_y, false);
+        cpu.alu.execute(M6502AluOp::Add);
+        cpu.lookup_address.address = (cpu.lookup_address.address & 0xFF00) | cpu.alu.result as u16;
+        if cpu.alu.carry_out {
+            addr.addr_read(cpu.lookup_address.address);
             return false;
         }
-        cpu.lookup_address.address = cpu.lookup_address.address.wrapping_add(cpu.register_y as u16);
         addr.cpu_read(cpu.lookup_address.address);
         true
     }
     fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        cpu.alu.set_inputs(((cpu.lookup_address.address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
+        cpu.alu.execute(M6502AluOp::Add);
+        cpu.lookup_address.address = (cpu.alu.result as u16) << 8 | cpu.lookup_address.address & 0x00FF;
         addr.cpu_read(cpu.lookup_address.address);
         true
     }
@@ -487,17 +517,17 @@ pub struct AddressMethodIndirect {}
 impl AddressMethod for AddressMethodIndirect {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter += 1;
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.lookup_address.address = addr.byte as u16;
         addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter += 1;
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         false
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        cpu.lookup_address.address += (addr.byte as u16) << 8;
+        cpu.lookup_address.address = (addr.byte as u16) << 8 | cpu.lookup_address.address & 0x00FF;
         addr.addr_read(cpu.lookup_address.address);
         false
     }
@@ -508,7 +538,7 @@ impl AddressMethod for AddressMethodIndirect {
         false
     }
     fn step_4(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        cpu.lookup_address.address += (addr.byte as u16) << 8;
+        cpu.lookup_address.address = (addr.byte as u16) << 8 | cpu.lookup_address.address & 0x00FF;
         cpu.lookup_address.byte = addr.byte;
         addr.cpu_read(cpu.lookup_address.address);
         true
@@ -519,25 +549,27 @@ pub struct AddressMethodIndirectX {}
 impl AddressMethod for AddressMethodIndirectX {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter += 1;
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         false
     }
-    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+    fn step_1(&self, _cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         addr.addr_read(addr.byte as u16);
         false
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read((addr.address as u8).wrapping_add(cpu.register_x) as u16);
+        cpu.alu.set_inputs((addr.address & 0x00FF) as u8, cpu.register_x, false);
+        cpu.alu.execute(M6502AluOp::Add);
+        addr.addr_read(cpu.alu.result as u16);
         false 
     }
     fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.lookup_address.address = addr.byte as u16;
         let byte = ((addr.address & 0xff) as u8).wrapping_add(1);
-        addr.addr_read((addr.address & 0xff00) + byte as u16);
+        addr.addr_read((addr.address & 0xff00) | byte as u16);
         false
     }
     fn step_4(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        cpu.lookup_address.address += (addr.byte as u16) << 8;
+        cpu.lookup_address.address = (addr.byte as u16) << 8 | cpu.lookup_address.address & 0x00FF;
         addr.cpu_read(cpu.lookup_address.address);
         true
     }
@@ -557,24 +589,25 @@ impl AddressMethod for AddressMethodIndirectY {
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.lookup_address.address = addr.byte as u16;
         let byte = ((addr.address & 0xff) as u8).wrapping_add(1);
-        addr.addr_read((addr.address & 0xff00) + byte as u16);
+        addr.addr_read((addr.address & 0xff00) | byte as u16);
         false
     }
     fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         // If jumping to another page, it reads without overflow and takes additional tick
-        cpu.lookup_address.address += (addr.byte as u16) << 8;
-        if cpu.lookup_address.address & 0xff00 != (cpu.lookup_address.address.wrapping_add(cpu.register_y as u16)) & 0xff00 {
-            let dummy_read = (cpu.lookup_address.address.wrapping_add(cpu.register_y as u16) & 0x00ff) +
-                (cpu.lookup_address.address & 0xff00);
-            addr.addr_read(dummy_read);
-            cpu.lookup_address.address = cpu.lookup_address.address.wrapping_add(cpu.register_y as u16);
+        cpu.alu.set_inputs((cpu.lookup_address.address & 0x00FF) as u8, cpu.register_y, false);
+        cpu.alu.execute(M6502AluOp::Add);
+        cpu.lookup_address.address = (addr.byte as u16) << 8 | cpu.alu.result as u16;
+        if cpu.alu.carry_out {
+            addr.addr_read(cpu.lookup_address.address);
             return false;
         }
-        cpu.lookup_address.address = cpu.lookup_address.address.wrapping_add(cpu.register_y as u16);
         addr.cpu_read(cpu.lookup_address.address);
         true
     }
     fn step_4(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        cpu.alu.set_inputs(((cpu.lookup_address.address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
+        cpu.alu.execute(M6502AluOp::Add);
+        cpu.lookup_address.address = (cpu.alu.result as u16) << 8 | cpu.lookup_address.address & 0x00FF;
         addr.cpu_read(cpu.lookup_address.address);
         true
     }    

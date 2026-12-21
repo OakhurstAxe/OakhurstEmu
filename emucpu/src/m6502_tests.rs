@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde::Deserialize;
-use std::error::Error;
-use std::fs::File;
+use std::fs;
+use std::fs::*;
 use std::io::BufReader;
 use std::string;
 
@@ -43,33 +43,31 @@ struct DataBus {
 }
 
 #[rstest]
-//#[case("00")]
-//#[case("01")]
-//#[case("05")]
-//#[case("06")]
-//#[case("08")]
-//#[case("09")]
-//#[case("0A")]
-//#[case("0D")]
-#[case("1E")]
-fn test_opcodes(
-    #[case] opcode: &str
-) {
-    TestOpCode::test_opcode_run(opcode);
-}
+fn test_opcodes() {
+    let entries = fs::read_dir("./src/tests/json_tests/").unwrap();
 
-struct TestOpCode {}
+    let file_names: Vec<String> = entries
+        .filter_map(|entry| {
+            let path = entry.ok()?.path();
+            if path.is_file() {
+                // Uses lossy conversion in case a filename contains invalid UTF-8
+                Some(path.file_name()?.to_string_lossy().into_owned())
+            } else {
+                None
+            }
+        })
+        .collect();
 
-impl TestOpCode {
-    fn test_opcode_run(opcode: &str) {
-        let file = File::open(format!("./src/tests/json_tests/{}.json", opcode)).unwrap();
+    for file_name in file_names {
+        //let file = File::open(format!("./src/tests/json_tests/{}.json", opcode)).unwrap();
+        let file = File::open(format!("./src/tests/json_tests/{}", file_name)).unwrap();
         let reader = BufReader::new(file);
 
         // Parse the JSON directly into your struct
         let mut config: Vec<CpuTestConfig> = serde_json::from_reader(reader).unwrap();
 
         for testConfig in &mut config {
-println!("Next run");
+println!("Next run Opcode: {}", file_name);
             let mut cpu: M6502Runner = M6502Runner::new(M6502Version::AtariVcs);
             let mut addr: AddressBus = AddressBus { address: 0 , write: false, byte: 0x01, is_accumulator: false, bus_state: M6502AddressBus::None };
 
@@ -135,5 +133,6 @@ println!("addr address: {:x} value: {:x} write: {}", addr.address, addr.byte, ad
         }
     }
 }
+
 
 
