@@ -74,7 +74,7 @@ pub struct M6502 {
     pub prefetch_state: M6502Status,
     pub current_state: M6502Status,
     pub stack_pointer_page: u16,
-    pub stack_pointer: u16,
+    pub stack_pointer: u8,
     pub accumulator: u8,
     pub register_x: u8,
     pub register_y: u8,

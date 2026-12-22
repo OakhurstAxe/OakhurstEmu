@@ -73,7 +73,7 @@ impl AddressOpCodes {
         op_code_lookup[0x3b] = Box::new(AddressMethodAbsoluteY {});
         op_code_lookup[0x3c] = Box::new(AddressMethodAbsoluteX {});
         op_code_lookup[0x3d] = Box::new(AddressMethodAbsoluteX {});
-        op_code_lookup[0x3e] = Box::new(AddressMethodAbsoluteX {});
+        op_code_lookup[0x3e] = Box::new(AddressMethodAbsoluteXReadModifyWrite {});
         op_code_lookup[0x3f] = Box::new(AddressMethodAbsoluteX {});
 
         op_code_lookup[0x40] = Box::new(AddressMethodNull {});
@@ -107,7 +107,7 @@ impl AddressOpCodes {
         op_code_lookup[0x5b] = Box::new(AddressMethodAbsoluteY {});
         op_code_lookup[0x5c] = Box::new(AddressMethodAbsoluteX {});
         op_code_lookup[0x5d] = Box::new(AddressMethodAbsoluteX {});
-        op_code_lookup[0x5e] = Box::new(AddressMethodAbsoluteX {});
+        op_code_lookup[0x5e] = Box::new(AddressMethodAbsoluteXReadModifyWrite {});
         op_code_lookup[0x5f] = Box::new(AddressMethodAbsoluteX {});
 
         op_code_lookup[0x60] = Box::new(AddressMethodNull {});
@@ -331,7 +331,7 @@ impl AddressMethod for AddressMethodAccumulator {
         cpu.lookup_address.address = addr.address;
         cpu.lookup_address.byte = addr.byte;
         cpu.lookup_address.is_accumulator = addr.is_accumulator;
-        true
+        false
     }
 }
 

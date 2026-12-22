@@ -21,7 +21,7 @@ struct CpuTestConfig {
 #[derive(Deserialize, Debug)]
 struct CpuState {
     pc: u16,
-    s: u16,
+    s: u8,
     a: u8,
     x: u8,
     y: u8,
