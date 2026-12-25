@@ -21,7 +21,7 @@ impl OpCodesUtils {
         op_code_lookup[0x07] = Box::new(CpuOpSlo {});
         op_code_lookup[0x08] = Box::new(CpuOpPhp {});
         op_code_lookup[0x09] = Box::new(CpuOpOra {});
-        op_code_lookup[0x0a] = Box::new(CpuOpAsl {});
+        op_code_lookup[0x0a] = Box::new(CpuOpAsl2 {});
         op_code_lookup[0x0b] = Box::new(CpuOpAnc {});
         op_code_lookup[0x0c] = Box::new(CpuOpNop {});
         op_code_lookup[0x0d] = Box::new(CpuOpOra {});
@@ -353,10 +353,7 @@ pub trait CpuOperation: Sync + Send {
         result            
     }
     fn needs_addr_byte(&self, addr: &mut AddressBus) -> bool { 
-        if addr.is_accumulator {
-            return false;
-        }
-        true 
+        !addr.is_accumulator 
     }
     fn step_0(&self, _cpu: &mut M6502, _addr: &mut AddressBus) -> bool { true }
     fn step_1(&self, _cpu: &mut M6502, _addr: &mut AddressBus) -> bool { true }
@@ -959,6 +956,32 @@ impl CpuOperation for CpuOpDey {
 }
 
 // Shift Operations
+
+pub(crate) struct CpuOpAsl2 {}
+impl CpuOperation for CpuOpAsl2 {
+    fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        let mut byte: u8 = cpu.lookup_address.byte;
+
+        if cpu.lookup_address.is_accumulator {
+            byte = cpu.accumulator;
+        }
+
+        let carry: bool = OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0;
+        cpu.alu.set_inputs(byte, 0, carry);
+        cpu.alu.execute(M6502AluOp::ShiftLeft);
+        OpCodesUtils::set_status_flag(cpu,CARRY_FLAG, cpu.alu.carry_out);
+        OpCodesUtils::set_status_flag(cpu, ZERO_FLAG, cpu.alu.zero);
+        OpCodesUtils::set_status_flag(cpu, NEGATIVE_FLAG, cpu.alu.negative);
+
+        if cpu.lookup_address.is_accumulator {
+            cpu.accumulator = cpu.alu.result;
+        } else {
+            addr.addr_write(cpu.lookup_address.address, cpu.alu.result);
+        }
+        true
+    }
+}
+
 pub(crate) struct CpuOpAsl {}
 impl CpuOperation for CpuOpAsl {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -1152,10 +1175,7 @@ impl CpuOperation for CpuOpRts {
     }
     fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.current_state.program_counter |= (addr.byte as u16) << 8;
-        addr.addr_read(cpu.current_state.program_counter);
-        false
-    }
-    fn step_4(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
+        addr.cpu_read(cpu.current_state.program_counter);
         cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         true
     }

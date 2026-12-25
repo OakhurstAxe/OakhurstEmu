@@ -36,7 +36,7 @@ impl OpCodeTicks {
         op_code_ticks[0x09] = RangeInclusive{ start: 2, last: 2 };
         op_code_ticks[0x0a] = RangeInclusive{ start: 2, last: 2 };
 
-        op_code_ticks[0x10] = RangeInclusive{ start: 2, last: 3 };
+        op_code_ticks[0x10] = RangeInclusive{ start: 2, last: 4 };
         op_code_ticks[0x11] = RangeInclusive{ start: 5, last: 5 };
         op_code_ticks[0x15] = RangeInclusive{ start: 4, last: 4 };
         op_code_ticks[0x18] = RangeInclusive{ start: 2, last: 2 };
@@ -63,7 +63,7 @@ impl OpCodeTicks {
         op_code_ticks[0x4c] = RangeInclusive{ start: 3, last: 3 };
         op_code_ticks[0x4e] = RangeInclusive{ start: 6, last: 6 };
 
-        op_code_ticks[0x50] = RangeInclusive{ start: 2, last: 2 };
+        op_code_ticks[0x50] = RangeInclusive{ start: 2, last: 4 };
         op_code_ticks[0x56] = RangeInclusive{ start: 6, last: 6 };
 
         op_code_ticks[0x60] = RangeInclusive{ start: 6, last: 6 };
@@ -73,7 +73,7 @@ impl OpCodeTicks {
         op_code_ticks[0x69] = RangeInclusive{ start: 2, last: 2 };
         op_code_ticks[0x6a] = RangeInclusive{ start: 2, last: 2 };
 
-        op_code_ticks[0x70] = RangeInclusive{ start: 2, last: 2 };
+        op_code_ticks[0x70] = RangeInclusive{ start: 2, last: 4 };
         op_code_ticks[0x75] = RangeInclusive{ start: 4, last: 4 };
         op_code_ticks[0x78] = RangeInclusive{ start: 2, last: 2 };
         op_code_ticks[0x79] = RangeInclusive{ start: 4, last: 4 };
@@ -87,7 +87,7 @@ impl OpCodeTicks {
         op_code_ticks[0x8c] = RangeInclusive{ start: 4, last: 4 };
         op_code_ticks[0x8d] = RangeInclusive{ start: 4, last: 4 };
 
-        op_code_ticks[0x90] = RangeInclusive{ start: 2, last: 3 };
+        op_code_ticks[0x90] = RangeInclusive{ start: 2, last: 4 };
         op_code_ticks[0x91] = RangeInclusive{ start: 6, last: 6 };
         op_code_ticks[0x94] = RangeInclusive{ start: 4, last: 4 };
         op_code_ticks[0x95] = RangeInclusive{ start: 4, last: 4 };
@@ -108,8 +108,8 @@ impl OpCodeTicks {
         op_code_ticks[0xad] = RangeInclusive{ start: 4, last: 4 }; 
         op_code_ticks[0xae] = RangeInclusive{ start: 4, last: 4 };
 
-        op_code_ticks[0xb0] = RangeInclusive{ start: 2, last: 3 };
-        op_code_ticks[0xb1] = RangeInclusive{ start: 5, last: 5 };
+        op_code_ticks[0xb0] = RangeInclusive{ start: 2, last: 4 };
+        op_code_ticks[0xb1] = RangeInclusive{ start: 5, last: 6 };
         op_code_ticks[0xb4] = RangeInclusive{ start: 4, last: 4 };
         op_code_ticks[0xb5] = RangeInclusive{ start: 4, last: 4 };
         op_code_ticks[0xb6] = RangeInclusive{ start: 4, last: 4 };
@@ -117,7 +117,7 @@ impl OpCodeTicks {
         op_code_ticks[0xba] = RangeInclusive{ start: 2, last: 2 };
         op_code_ticks[0xbc] = RangeInclusive{ start: 4, last: 4 };
         op_code_ticks[0xbd] = RangeInclusive{ start: 4, last: 4 };
-        op_code_ticks[0xbe] = RangeInclusive{ start: 4, last: 4 };
+        op_code_ticks[0xbe] = RangeInclusive{ start: 4, last: 5 };
 
         op_code_ticks[0xc0] = RangeInclusive{ start: 2, last: 2 };
         op_code_ticks[0xc4] = RangeInclusive{ start: 3, last: 3 };
@@ -127,7 +127,7 @@ impl OpCodeTicks {
         op_code_ticks[0xc9] = RangeInclusive{ start: 2, last: 2 };
         op_code_ticks[0xca] = RangeInclusive{ start: 2, last: 2 };
 
-        op_code_ticks[0xd0] = RangeInclusive{ start: 2, last: 3 };
+        op_code_ticks[0xd0] = RangeInclusive{ start: 2, last: 4 };
         op_code_ticks[0xd1] = RangeInclusive{ start: 5, last: 5 };
         op_code_ticks[0xd5] = RangeInclusive{ start: 4, last: 4 };
         op_code_ticks[0xd6] = RangeInclusive{ start: 6, last: 6 };
@@ -144,7 +144,7 @@ impl OpCodeTicks {
         op_code_ticks[0xea] = RangeInclusive{ start: 2, last: 2 };
         op_code_ticks[0xec] = RangeInclusive{ start: 4, last: 4 };
 
-        op_code_ticks[0xf0] = RangeInclusive{ start: 2, last: 3 };
+        op_code_ticks[0xf0] = RangeInclusive{ start: 2, last: 4 };
         op_code_ticks[0xf6] = RangeInclusive{ start: 6, last: 6 };
         op_code_ticks[0xf8] = RangeInclusive{ start: 2, last: 2 };
         op_code_ticks[0xf9] = RangeInclusive{ start: 4, last: 4 };

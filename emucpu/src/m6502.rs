@@ -242,7 +242,7 @@ impl M6502Runner {
             self.irq();
         } else {
             self.runner_step = M6502RunnerStep::AddressStep;
-            //self._op_code_ticks.check_ticks(self.cpu.current_state.program_counter, self.cpu.current_state.op_code, self.tick_count);
+            self._op_code_ticks.check_ticks(self.cpu.current_state.program_counter, self.cpu.current_state.op_code, self.tick_count);
             self.cpu.current_state.op_code = self.cpu.prefetch_state.op_code;
             //println!("PC: {:x}, opcode: {:x} ", self.cpu.current_state.program_counter, self.cpu.current_state.op_code);
             self.cpu.current_state.program_counter = self.cpu.current_state.program_counter.wrapping_add(1);
@@ -275,6 +275,12 @@ impl M6502Runner {
         if self.is_halted(addr) {
             return;
         }
+
+        if self.runner_step == M6502RunnerStep::OpCodeWrite && !addr.write {
+            self.runner_step = M6502RunnerStep::ReadPc;
+            addr.address = self.cpu.current_state.program_counter;
+        }
+
 
         if addr.bus_state == M6502AddressBus::CpuRead {
             self.cpu.lookup_address.byte = addr.byte;
@@ -331,7 +337,8 @@ impl M6502Runner {
             }
         }
 
-        if self.runner_step == M6502RunnerStep::OpCodeWrite && !addr.write {
+        if self.runner_step == M6502RunnerStep::OpCodeWrite && !addr.write &&
+            addr.bus_state != M6502AddressBus::CpuRead {
             self.runner_step = M6502RunnerStep::ReadPc;
             addr.address = self.cpu.current_state.program_counter;
         }
