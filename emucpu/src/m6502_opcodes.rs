@@ -165,7 +165,7 @@ impl OpCodesUtils {
         op_code_lookup[0x8f] = Box::new(CpuOpSax {});
 
         op_code_lookup[0x90] = Box::new(CpuOpBcc {});
-        op_code_lookup[0x91] = Box::new(CpuOpStaAbsY {});
+        op_code_lookup[0x91] = Box::new(CpuOpSta {});
         op_code_lookup[0x92] = Box::new(CpuOpBrk {});
         op_code_lookup[0x93] = Box::new(CpuOpSha {});
         op_code_lookup[0x94] = Box::new(CpuOpSty {});
@@ -508,9 +508,10 @@ impl CpuOperation for CpuOpStaAbsY {
     fn needs_addr_byte(&self, _addr: &mut AddressBus) -> bool { false }
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         addr.addr_write(addr.address, cpu.accumulator);
-        false
+        true
     }
-    fn step_1(&self, _cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
+    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        addr.addr_write(addr.address, cpu.accumulator);
         false
     }
 }
@@ -604,7 +605,7 @@ impl CpuOperation for CpuOpPhp {
         OpCodesUtils::push_stack(cpu, addr, cpu.status_register);
         false
     }
-    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+    fn step_1(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         OpCodesUtils::set_status_flag(cpu, BREAK_COMMAND, false);
         OpCodesUtils::set_status_flag(cpu, IGNORED, true);
         true
@@ -614,10 +615,14 @@ impl CpuOperation for CpuOpPhp {
 pub(crate) struct CpuOpPla {}
 impl CpuOperation for CpuOpPla {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        OpCodesUtils::pop_stack(cpu, addr);
+        addr.cpu_read(cpu.stack_pointer_page | cpu.stack_pointer as u16);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        OpCodesUtils::pop_stack(cpu, addr);
+        false
+    }
+    fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.accumulator = addr.byte;
         OpCodesUtils::set_negative_zero(cpu, cpu.accumulator);
         true
@@ -700,8 +705,8 @@ pub(crate) struct CpuOpAdc {}
 impl CpuOperation for CpuOpAdc {
     fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         let byte: u8 = cpu.lookup_address.byte;
-
         let carry: bool = OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0;
+
         cpu.alu.set_inputs(cpu.accumulator, byte, carry);
         cpu.alu.execute(M6502AluOp::Add);
         OpCodesUtils::set_status_flag(cpu, ZERO_FLAG, cpu.alu.zero);
@@ -716,22 +721,27 @@ impl CpuOperation for CpuOpAdc {
             cpu.alu.set_inputs(cpu.accumulator & 0x0F, byte & 0x0F, carry);
             cpu.alu.execute(M6502AluOp::Add);
 
-            let mut low_result = cpu.alu.result & 0x0F;
+            let mut low_result = cpu.alu.result;
             let half_carry = cpu.alu.result >= 0x0A;
 
             cpu.alu.set_inputs((cpu.accumulator & 0xF0) >> 4, (byte & 0xF0) >> 4, half_carry);
             cpu.alu.execute(M6502AluOp::Add);
-            let mut high_result = (cpu.alu.result << 4) & 0xF0;
-            OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, cpu.alu.result >= 0x0A);
+            let mut high_result = cpu.alu.result;
 
-            if low_result & 0x0F>= 0x0A {
+            OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, cpu.alu.result >= 0x0A);
+            OpCodesUtils::set_status_flag(cpu, NEGATIVE_FLAG, high_result & 0x08 > 0);
+
+            if low_result >= 0x0A {
                 low_result = low_result.wrapping_add(0x06) & 0x0F;
             }
-            if high_result >= 0xA0 {
-                high_result = high_result.wrapping_add(0x60) & 0xF0;
+
+            let overflow = (cpu.accumulator & 0x80 == byte & 0x80) && (cpu.accumulator & 0x80 != ((high_result & 0x08) << 4));
+            OpCodesUtils::set_status_flag(cpu, OVERFLOW_FLAG, overflow);
+            if high_result >= 0x0A {
+                high_result = high_result.wrapping_add(0x06) & 0x0F;
             }
 
-            cpu.accumulator = (high_result & 0xF0) | (low_result & 0x0F);
+            cpu.accumulator = ((high_result) << 4) | (low_result);
         }
         true
     }
@@ -756,12 +766,15 @@ impl CpuOperation for CpuOpAdcNoDecimal {
 pub(crate) struct CpuOpSbc {}
 impl CpuOperation for CpuOpSbc {
 
-    fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+    fn step_0(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         let byte: u8 = cpu.lookup_address.byte;
 
         let carry: bool = OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0;
+        let decimal: bool = OpCodesUtils::get_status_flag(cpu, DECIMAL_MODE) != 0;
+//println!("acc: {:x} byte: {:x} carry: {} decimal: {}", cpu.accumulator, byte, carry, decimal);
         cpu.alu.set_inputs(cpu.accumulator, byte, carry);
         cpu.alu.execute(M6502AluOp::Subtract);
+        let full_carry = cpu.alu.carry_out;
         OpCodesUtils::set_status_flag(cpu, ZERO_FLAG, cpu.alu.zero);
         OpCodesUtils::set_status_flag(cpu, NEGATIVE_FLAG, cpu.alu.negative);
         OpCodesUtils::set_status_flag(cpu, OVERFLOW_FLAG, cpu.alu.overflow);
@@ -774,23 +787,26 @@ impl CpuOperation for CpuOpSbc {
             cpu.alu.set_inputs(cpu.accumulator & 0x0F, byte & 0x0F, carry);
             cpu.alu.execute(M6502AluOp::Subtract);
 
-            let mut low_result = cpu.alu.result & 0x0F;
-            let half_carry = low_result >= 0x0A;
+            let mut low_result = cpu.alu.result;
+            let half_carry = cpu.alu.carry_out;
 
-            cpu.alu.set_inputs((cpu.accumulator & 0xF0) >> 4, (byte & 0xF0) >> 4, !half_carry);
+            cpu.alu.set_inputs((cpu.accumulator & 0xF0) >> 4, (byte & 0xF0) >> 4, half_carry);
             cpu.alu.execute(M6502AluOp::Subtract);
-            let mut high_result = (cpu.alu.result << 4) & 0xF0;
+            let mut high_result = cpu.alu.result;
+
             OpCodesUtils::set_status_flag(cpu, CARRY_FLAG, cpu.alu.carry_out);
 
-            if low_result >= 0x0A {
+            if !half_carry {
                 low_result = low_result.wrapping_sub(0x06) & 0x0F;
             }
-            if high_result >= 0xA0 {
-                high_result = high_result.wrapping_sub(0x60) & 0xF0;
+
+            if !full_carry {
+                high_result = high_result.wrapping_sub(0x06) & 0x0F;
             }
 
-            cpu.accumulator = (high_result & 0xF0) | (low_result & 0x0F);
+            cpu.accumulator = ((high_result) << 4) | (low_result);
         }
+//println!("result: {:x} byte: {:x} carry: {} decimal: {}", cpu.accumulator, byte, carry, decimal);
         true
     }
 }
@@ -861,17 +877,13 @@ impl CpuOperation for CpuOpInc {
         let carry: bool = OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0;
         cpu.alu.set_inputs(byte, 0, carry);
         cpu.alu.execute(M6502AluOp::Increment);
-        cpu.lookup_address.byte = cpu.alu.result;
         addr.addr_write(cpu.lookup_address.address, cpu.lookup_address.byte);
         OpCodesUtils::set_status_flag(cpu, ZERO_FLAG, cpu.alu.zero);
         OpCodesUtils::set_status_flag(cpu, NEGATIVE_FLAG, cpu.alu.negative);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_write(cpu.lookup_address.address, cpu.lookup_address.byte);
-        false
-    }
-    fn step_2(&self, _cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
+        addr.addr_write(cpu.lookup_address.address, cpu.alu.result);
         true
     }
 }
@@ -905,18 +917,16 @@ impl CpuOperation for CpuOpIny {
 pub(crate) struct CpuOpDec {}
 impl CpuOperation for CpuOpDec {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        let byte: u8 = cpu.lookup_address.byte;
         let carry: bool = OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0;
-        cpu.alu.set_inputs(byte, 0, carry);
+        cpu.alu.set_inputs(cpu.lookup_address.byte, 0, carry);
         cpu.alu.execute(M6502AluOp::Decrement);
-        cpu.lookup_address.byte = cpu.alu.result;
         addr.addr_write(cpu.lookup_address.address, cpu.lookup_address.byte);
         OpCodesUtils::set_status_flag(cpu, ZERO_FLAG, cpu.alu.zero);
         OpCodesUtils::set_status_flag(cpu, NEGATIVE_FLAG, cpu.alu.negative);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_write(cpu.lookup_address.address, cpu.lookup_address.byte);
+        addr.addr_write(cpu.lookup_address.address, cpu.alu.result);
         false
     }
 }
@@ -1063,10 +1073,11 @@ impl CpuOperation for CpuOpRor {
             return true;
         }
 
-        addr.addr_write(cpu.lookup_address.address, cpu.lookup_address.byte);
+        addr.addr_write(cpu.lookup_address.address, byte);
         false
     }
-    fn step_1(&self, _cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
+    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        addr.addr_write(cpu.lookup_address.address, cpu.lookup_address.byte);
         true
     }
 }
@@ -1144,7 +1155,7 @@ impl CpuOperation for CpuOpRts {
         addr.addr_read(cpu.current_state.program_counter);
         false
     }
-    fn step_4(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+    fn step_4(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
         true
     }
@@ -1155,10 +1166,32 @@ pub(crate) struct CpuOpBcc {}
 impl CpuOperation for CpuOpBcc {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         if OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) == 0 {
-            let relative_address: i8 = addr.byte as i8;
-            cpu.current_state.program_counter = (cpu.current_state.program_counter as i16 + relative_address as i16) as u16;
+            cpu.alu.set_inputs((cpu.current_state.program_counter & 0x00FF) as u8, cpu.lookup_address.byte, false);
+            cpu.alu.execute(M6502AluOp::Add);
+            addr.addr_read(cpu.current_state.program_counter);
             return false;
         }
+        true
+    }
+    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        let mut carry_high: u8 = 0;
+        if cpu.alu.data & 0x80 > 0 {
+            carry_high = 0xFF;
+        }
+        cpu.current_state.program_counter = cpu.current_state.program_counter & 0xFF00 | cpu.alu.result as u16;
+        addr.addr_read(cpu.current_state.program_counter);
+        cpu.alu.set_inputs(((cpu.current_state.program_counter & 0xFF00) >> 8) as u8, carry_high, cpu.alu.carry_out);
+        cpu.alu.execute(M6502AluOp::Add);
+        if cpu.current_state.program_counter & 0xFF00 == ((cpu.alu.result as u16) << 8) {
+            addr.bus_state = M6502AddressBus::None;
+            cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
+            return true;
+        }
+        false
+    }
+    fn step_2(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
+        cpu.current_state.program_counter = ((cpu.alu.result as u16) << 8) | cpu.current_state.program_counter & 0x00FF;
+        cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
         true
     }
 }
@@ -1167,10 +1200,32 @@ pub(crate) struct CpuOpBcs {}
 impl CpuOperation for CpuOpBcs {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         if OpCodesUtils::get_status_flag(cpu, CARRY_FLAG) != 0 {
-            let relative_address: i8 = addr.byte as i8;
-            cpu.current_state.program_counter = (cpu.current_state.program_counter as i16 + relative_address as i16) as u16;
+            cpu.alu.set_inputs((cpu.current_state.program_counter & 0x00FF) as u8, cpu.lookup_address.byte, false);
+            cpu.alu.execute(M6502AluOp::Add);
+            addr.addr_read(cpu.current_state.program_counter);
             return false;
         }
+        true
+    }
+    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        let mut carry_high: u8 = 0;
+        if cpu.alu.data & 0x80 > 0 {
+            carry_high = 0xFF;
+        }
+        cpu.current_state.program_counter = cpu.current_state.program_counter & 0xFF00 | cpu.alu.result as u16;
+        addr.addr_read(cpu.current_state.program_counter);
+        cpu.alu.set_inputs(((cpu.current_state.program_counter & 0xFF00) >> 8) as u8, carry_high, cpu.alu.carry_out);
+        cpu.alu.execute(M6502AluOp::Add);
+        if cpu.current_state.program_counter & 0xFF00 == ((cpu.alu.result as u16) << 8) {
+            addr.bus_state = M6502AddressBus::None;
+            cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
+            return true;
+        }
+        false
+    }
+    fn step_2(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
+        cpu.current_state.program_counter = ((cpu.alu.result as u16) << 8) | cpu.current_state.program_counter & 0x00FF;
+        cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
         true
     }
 }
@@ -1179,10 +1234,32 @@ pub(crate) struct CpuOpBne {}
 impl CpuOperation for CpuOpBne {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         if OpCodesUtils::get_status_flag(cpu, ZERO_FLAG) == 0 {
-            let relative_address: i8 = addr.byte as i8;
-            cpu.current_state.program_counter = (cpu.current_state.program_counter as i16 + relative_address as i16) as u16;
+            cpu.alu.set_inputs((cpu.current_state.program_counter & 0x00FF) as u8, cpu.lookup_address.byte, false);
+            cpu.alu.execute(M6502AluOp::Add);
+            addr.addr_read(cpu.current_state.program_counter);
             return false;
         }
+        true
+    }
+    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        let mut carry_high: u8 = 0;
+        if cpu.alu.data & 0x80 > 0 {
+            carry_high = 0xFF;
+        }
+        cpu.current_state.program_counter = cpu.current_state.program_counter & 0xFF00 | cpu.alu.result as u16;
+        addr.addr_read(cpu.current_state.program_counter);
+        cpu.alu.set_inputs(((cpu.current_state.program_counter & 0xFF00) >> 8) as u8, carry_high, cpu.alu.carry_out);
+        cpu.alu.execute(M6502AluOp::Add);
+        if cpu.current_state.program_counter & 0xFF00 == ((cpu.alu.result as u16) << 8) {
+            addr.bus_state = M6502AddressBus::None;
+            cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
+            return true;
+        }
+        false
+    }
+    fn step_2(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
+        cpu.current_state.program_counter = ((cpu.alu.result as u16) << 8) | cpu.current_state.program_counter & 0x00FF;
+        cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
         true
     }
 }
@@ -1191,22 +1268,32 @@ pub(crate) struct CpuOpBeq {}
 impl CpuOperation for CpuOpBeq {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         if OpCodesUtils::get_status_flag(cpu, ZERO_FLAG) != 0 {
-            let relative_address: i8 = addr.byte as i8;
-            cpu.current_state.program_counter = (cpu.current_state.program_counter as i16 + relative_address as i16) as u16;
+            cpu.alu.set_inputs((cpu.current_state.program_counter & 0x00FF) as u8, cpu.lookup_address.byte, false);
+            cpu.alu.execute(M6502AluOp::Add);
+            addr.addr_read(cpu.current_state.program_counter);
             return false;
         }
         true
     }
-}
-
-pub(crate) struct CpuOpBplb{}
-impl CpuOperation for CpuOpBplb {
-    fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        if OpCodesUtils::get_status_flag(cpu, NEGATIVE_FLAG) == 0 {
-            let relative_address: i8 = addr.byte as i8;
-            cpu.current_state.program_counter = (cpu.current_state.program_counter as i16 + relative_address as i16) as u16;
-            return false;
+    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        let mut carry_high: u8 = 0;
+        if cpu.alu.data & 0x80 > 0 {
+            carry_high = 0xFF;
         }
+        cpu.current_state.program_counter = cpu.current_state.program_counter & 0xFF00 | cpu.alu.result as u16;
+        addr.addr_read(cpu.current_state.program_counter);
+        cpu.alu.set_inputs(((cpu.current_state.program_counter & 0xFF00) >> 8) as u8, carry_high, cpu.alu.carry_out);
+        cpu.alu.execute(M6502AluOp::Add);
+        if cpu.current_state.program_counter & 0xFF00 == ((cpu.alu.result as u16) << 8) {
+            addr.bus_state = M6502AddressBus::None;
+            cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
+            return true;
+        }
+        false
+    }
+    fn step_2(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
+        cpu.current_state.program_counter = ((cpu.alu.result as u16) << 8) | cpu.current_state.program_counter & 0x00FF;
+        cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
         true
     }
 }
@@ -1238,7 +1325,7 @@ impl CpuOperation for CpuOpBpl {
         }
         false
     }
-    fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+    fn step_2(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.current_state.program_counter = ((cpu.alu.result as u16) << 8) | cpu.current_state.program_counter & 0x00FF;
         cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
         true
@@ -1272,7 +1359,7 @@ impl CpuOperation for CpuOpBmi {
         }
         false
     }
-    fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+    fn step_2(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.current_state.program_counter = ((cpu.alu.result as u16) << 8) | cpu.current_state.program_counter & 0x00FF;
         cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
         true
@@ -1306,7 +1393,7 @@ impl CpuOperation for CpuOpBvc {
         }
         false
     }
-    fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+    fn step_2(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
         cpu.current_state.program_counter = ((cpu.alu.result as u16) << 8) | cpu.current_state.program_counter & 0x00FF;
         cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
         true
@@ -1317,10 +1404,32 @@ pub(crate) struct CpuOpBvs {}
 impl CpuOperation for CpuOpBvs {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         if OpCodesUtils::get_status_flag(cpu, OVERFLOW_FLAG) != 0 {
-            let relative_address: i8 = addr.byte as i8;
-            cpu.current_state.program_counter = (cpu.current_state.program_counter as i16 + relative_address as i16) as u16;
+            cpu.alu.set_inputs((cpu.current_state.program_counter & 0x00FF) as u8, cpu.lookup_address.byte, false);
+            cpu.alu.execute(M6502AluOp::Add);
+            addr.addr_read(cpu.current_state.program_counter);
             return false;
         }
+        true
+    }
+    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        let mut carry_high: u8 = 0;
+        if cpu.alu.data & 0x80 > 0 {
+            carry_high = 0xFF;
+        }
+        cpu.current_state.program_counter = cpu.current_state.program_counter & 0xFF00 | cpu.alu.result as u16;
+        addr.addr_read(cpu.current_state.program_counter);
+        cpu.alu.set_inputs(((cpu.current_state.program_counter & 0xFF00) >> 8) as u8, carry_high, cpu.alu.carry_out);
+        cpu.alu.execute(M6502AluOp::Add);
+        if cpu.current_state.program_counter & 0xFF00 == ((cpu.alu.result as u16) << 8) {
+            addr.bus_state = M6502AddressBus::None;
+            cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
+            return true;
+        }
+        false
+    }
+    fn step_2(&self, cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
+        cpu.current_state.program_counter = ((cpu.alu.result as u16) << 8) | cpu.current_state.program_counter & 0x00FF;
+        cpu.prefetch_state.program_counter = cpu.current_state.program_counter;
         true
     }
 }

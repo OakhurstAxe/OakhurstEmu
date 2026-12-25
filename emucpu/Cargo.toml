@@ -7,8 +7,7 @@ edition = "2024"
 name = "emucpu"
 path = "src/lib.rs"
 
-[dependencies]
-emumemory = { path = "../emumemory" }
+[dev-dependencies]
 rstest = "0.29.1"
 serde = "1.0.230"
 serde_json = "1.0.157"

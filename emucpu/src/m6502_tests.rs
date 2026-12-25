@@ -3,18 +3,17 @@ use serde::Deserialize;
 use std::fs;
 use std::fs::*;
 use std::io::BufReader;
-use std::string;
 
 use crate::m6502::*;
-use crate::m6502_opcodes::*;
 
 #[derive(Deserialize, Debug)]
 struct CpuTestConfig {
-    name: String,
+    #[serde(rename = "name")]
+    _name: String,
     #[serde(rename = "initial")]
-    initialState: CpuState,
+    initial_state: CpuState,
     #[serde(rename = "final")]
-    finalState: CpuState,
+    final_state: CpuState,
     cycles: Vec<DataBus>,
 }
 
@@ -66,28 +65,28 @@ fn test_opcodes() {
         // Parse the JSON directly into your struct
         let mut config: Vec<CpuTestConfig> = serde_json::from_reader(reader).unwrap();
 
-        for testConfig in &mut config {
+        for test_config in &mut config {
 println!("Next run Opcode: {}", file_name);
             let mut cpu: M6502Runner = M6502Runner::new(M6502Version::AtariVcs);
             let mut addr: AddressBus = AddressBus { address: 0 , write: false, byte: 0x01, is_accumulator: false, bus_state: M6502AddressBus::None };
 
             cpu.cpu.stack_pointer_page = 0x100;
-            cpu.cpu.current_state.program_counter = testConfig.initialState.pc;
-            cpu.cpu.prefetch_state.program_counter = testConfig.initialState.pc;
-            cpu.cpu.accumulator = testConfig.initialState.a;
-            cpu.cpu.register_x = testConfig.initialState.x;
-            cpu.cpu.register_y = testConfig.initialState.y;
-            cpu.cpu.status_register = testConfig.initialState.p;
-            cpu.cpu.stack_pointer = testConfig.initialState.s;
+            cpu.cpu.current_state.program_counter = test_config.initial_state.pc;
+            cpu.cpu.prefetch_state.program_counter = test_config.initial_state.pc;
+            cpu.cpu.accumulator = test_config.initial_state.a;
+            cpu.cpu.register_x = test_config.initial_state.x;
+            cpu.cpu.register_y = test_config.initial_state.y;
+            cpu.cpu.status_register = test_config.initial_state.p;
+            cpu.cpu.stack_pointer = test_config.initial_state.s;
             cpu.cpu.current_state.op_code = 0x0c;
             cpu.is_reset_set = false;
             cpu.runner_step = M6502RunnerStep::ReadPc;
             addr.bus_state = M6502AddressBus::ReadOpCode;     
-            addr.address = testConfig.initialState.pc;
+            addr.address = test_config.initial_state.pc;
 
-            for cycle in &testConfig.cycles {
+            for cycle in &test_config.cycles {
                 let mut found = false;
-                for memory in &mut testConfig.initialState.ram {
+                for memory in &mut test_config.initial_state.ram {
                     if memory.address == addr.address {
                         found = true;
                         if addr.write {
@@ -97,7 +96,7 @@ println!("Next run Opcode: {}", file_name);
                     }
                 }
                 if !found {
-                    testConfig.initialState.ram.push(RamState{ address: addr.address, value: addr.byte });
+                    test_config.initial_state.ram.push(RamState{ address: addr.address, value: addr.byte });
                 }
 
 
@@ -111,17 +110,17 @@ println!("addr address: {:x} value: {:x} write: {}", addr.address, addr.byte, ad
                 cpu.execute_tick(&mut addr);
 
             }
-            assert_eq!(testConfig.finalState.pc, cpu.cpu.current_state.program_counter);
-            assert_eq!(testConfig.finalState.p, cpu.cpu.status_register);
-            assert_eq!(testConfig.finalState.a, cpu.cpu.accumulator);
-            assert_eq!(testConfig.finalState.x, cpu.cpu.register_x);
-            assert_eq!(testConfig.finalState.y, cpu.cpu.register_y);
-            assert_eq!(testConfig.finalState.s, cpu.cpu.stack_pointer);
+            assert_eq!(test_config.final_state.pc, cpu.cpu.current_state.program_counter);
+            assert_eq!(test_config.final_state.p, cpu.cpu.status_register);
+            assert_eq!(test_config.final_state.a, cpu.cpu.accumulator);
+            assert_eq!(test_config.final_state.x, cpu.cpu.register_x);
+            assert_eq!(test_config.final_state.y, cpu.cpu.register_y);
+            assert_eq!(test_config.final_state.s, cpu.cpu.stack_pointer);
 
-            for check_memory in &testConfig.finalState.ram {
+            for check_memory in &test_config.final_state.ram {
                 
                 let mut found = false;
-                for memory in &testConfig.initialState.ram {
+                for memory in &test_config.initial_state.ram {
                     if memory.address == check_memory.address {
                         found = true;
                         assert_eq!(check_memory.value, memory.value);

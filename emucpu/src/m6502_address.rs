@@ -141,7 +141,7 @@ impl AddressOpCodes {
         op_code_lookup[0x7b] = Box::new(AddressMethodAbsoluteY {});
         op_code_lookup[0x7c] = Box::new(AddressMethodAbsoluteX {});
         op_code_lookup[0x7d] = Box::new(AddressMethodAbsoluteX {});
-        op_code_lookup[0x7e] = Box::new(AddressMethodAbsoluteX {});
+        op_code_lookup[0x7e] = Box::new(AddressMethodAbsoluteXReadModifyWrite {});
         op_code_lookup[0x7f] = Box::new(AddressMethodAbsoluteX {});
 
         op_code_lookup[0x80] = Box::new(AddressMethodImmediate {});
@@ -162,7 +162,7 @@ impl AddressOpCodes {
         op_code_lookup[0x8f] = Box::new(AddressMethodAbsolute {});
 
         op_code_lookup[0x90] = Box::new(AddressMethodImmediate {});
-        op_code_lookup[0x91] = Box::new(AddressMethodIndirectY {});
+        op_code_lookup[0x91] = Box::new(AddressMethodIndirectYReadModifyWrite {});
         op_code_lookup[0x92] = Box::new(AddressMethodNull {});
         op_code_lookup[0x93] = Box::new(AddressMethodIndirectY {});
         op_code_lookup[0x94] = Box::new(AddressMethodZeroX {});
@@ -170,11 +170,11 @@ impl AddressOpCodes {
         op_code_lookup[0x96] = Box::new(AddressMethodZeroY {});
         op_code_lookup[0x97] = Box::new(AddressMethodZeroY {});
         op_code_lookup[0x98] = Box::new(AddressMethodNull {});
-        op_code_lookup[0x99] = Box::new(AddressMethodAbsoluteY {});
+        op_code_lookup[0x99] = Box::new(AddressMethodAbsoluteYReadModifyWrite {});
         op_code_lookup[0x9a] = Box::new(AddressMethodNull {});
         op_code_lookup[0x9b] = Box::new(AddressMethodAbsoluteY {});
         op_code_lookup[0x9c] = Box::new(AddressMethodAbsoluteX {});
-        op_code_lookup[0x9d] = Box::new(AddressMethodAbsoluteX {});
+        op_code_lookup[0x9d] = Box::new(AddressMethodAbsoluteXReadModifyWrite {});
         op_code_lookup[0x9e] = Box::new(AddressMethodAbsoluteY {});
         op_code_lookup[0x9f] = Box::new(AddressMethodAbsoluteY {});
 
@@ -243,7 +243,7 @@ impl AddressOpCodes {
         op_code_lookup[0xdb] = Box::new(AddressMethodAbsoluteY {});
         op_code_lookup[0xdc] = Box::new(AddressMethodAbsoluteX {});
         op_code_lookup[0xdd] = Box::new(AddressMethodAbsoluteX {});
-        op_code_lookup[0xde] = Box::new(AddressMethodAbsoluteX {});
+        op_code_lookup[0xde] = Box::new(AddressMethodAbsoluteXReadModifyWrite {});
         op_code_lookup[0xdf] = Box::new(AddressMethodAbsoluteX {});
 
         op_code_lookup[0xe0] = Box::new(AddressMethodImmediate {});
@@ -272,12 +272,12 @@ impl AddressOpCodes {
         op_code_lookup[0xf6] = Box::new(AddressMethodZeroX {});
         op_code_lookup[0xf7] = Box::new(AddressMethodZeroX {});
         op_code_lookup[0xf8] = Box::new(AddressMethodNull {});
-        op_code_lookup[0xf9] = Box::new(AddressMethodAbsolute {});
+        op_code_lookup[0xf9] = Box::new(AddressMethodAbsoluteY {});
         op_code_lookup[0xfa] = Box::new(AddressMethodNull {});
         op_code_lookup[0xfb] = Box::new(AddressMethodAbsoluteY {});
         op_code_lookup[0xfc] = Box::new(AddressMethodAbsoluteX {});
         op_code_lookup[0xfd] = Box::new(AddressMethodAbsoluteX {});
-        op_code_lookup[0xfe] = Box::new(AddressMethodAbsoluteX {});
+        op_code_lookup[0xfe] = Box::new(AddressMethodAbsoluteXReadModifyWrite {});
         op_code_lookup[0xff] = Box::new(AddressMethodAbsoluteX {});
 
         op_code_lookup[0x100] = Box::new(AddressMethodNull {});
@@ -382,10 +382,11 @@ impl AddressMethod for AddressMethodZeroY {
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.cpu_read((addr.byte.wrapping_add(cpu.register_y)) as u16);
+        addr.addr_read((addr.byte) as u16);
         false        
     }
-    fn step_2(&self, _cpu: &mut M6502, _addr: &mut AddressBus) -> bool {
+    fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        addr.cpu_read((addr.address.wrapping_add(cpu.register_y as u16)) & 0x00FF);
         true
     }
 }
@@ -467,6 +468,41 @@ impl AddressMethod for AddressMethodAbsoluteXReadModifyWrite {
         cpu.lookup_address.address = (cpu.lookup_address.address & 0xFF00) | cpu.alu.result as u16;
 
         addr.addr_read(cpu.lookup_address.address);
+        false
+    }
+    fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        cpu.alu.set_inputs(((cpu.lookup_address.address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
+        cpu.alu.execute(M6502AluOp::Add);
+        cpu.lookup_address.address = (cpu.alu.result as u16) << 8 | cpu.lookup_address.address & 0x00FF;
+        addr.cpu_read(cpu.lookup_address.address);
+        true
+    }
+}
+
+pub struct AddressMethodAbsoluteYReadModifyWrite {}
+impl AddressMethod for AddressMethodAbsoluteYReadModifyWrite {
+    fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        addr.addr_read(cpu.current_state.program_counter);
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        false
+    }
+    fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        cpu.lookup_address.address = addr.byte as u16;
+        addr.addr_read(cpu.current_state.program_counter);
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        false
+    }
+    fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        // If jumping to another page, it reads without overflow and takes additional tick
+        cpu.lookup_address.address = (addr.byte as u16) << 8 | cpu.lookup_address.address & 0x00FF;
+        cpu.alu.set_inputs((cpu.lookup_address.address & 0x00FF) as u8, cpu.register_y, false);
+        cpu.alu.execute(M6502AluOp::Add);
+        cpu.lookup_address.address = (cpu.lookup_address.address & 0xFF00) | cpu.alu.result as u16;
+        if cpu.alu.carry_out {
+            addr.addr_read(cpu.lookup_address.address);
+            return false;
+        }
+        addr.cpu_read(cpu.lookup_address.address);
         false
     }
     fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -603,6 +639,45 @@ impl AddressMethod for AddressMethodIndirectY {
         }
         addr.cpu_read(cpu.lookup_address.address);
         true
+    }
+    fn step_4(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        cpu.alu.set_inputs(((cpu.lookup_address.address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
+        cpu.alu.execute(M6502AluOp::Add);
+        cpu.lookup_address.address = (cpu.alu.result as u16) << 8 | cpu.lookup_address.address & 0x00FF;
+        addr.cpu_read(cpu.lookup_address.address);
+        true
+    }    
+}
+
+
+pub struct AddressMethodIndirectYReadModifyWrite {}
+impl AddressMethod for AddressMethodIndirectYReadModifyWrite {
+    fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        addr.addr_read(cpu.current_state.program_counter);
+        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        false
+    }
+    fn step_1(&self, _cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        addr.addr_read(addr.byte as u16);
+        false
+    }
+    fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        cpu.lookup_address.address = addr.byte as u16;
+        let byte = ((addr.address & 0xff) as u8).wrapping_add(1);
+        addr.addr_read((addr.address & 0xff00) | byte as u16);
+        false
+    }
+    fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
+        // If jumping to another page, it reads without overflow and takes additional tick
+        cpu.alu.set_inputs((cpu.lookup_address.address & 0x00FF) as u8, cpu.register_y, false);
+        cpu.alu.execute(M6502AluOp::Add);
+        cpu.lookup_address.address = (addr.byte as u16) << 8 | cpu.alu.result as u16;
+        if cpu.alu.carry_out {
+            addr.addr_read(cpu.lookup_address.address);
+            return false;
+        }
+        addr.cpu_read(cpu.lookup_address.address);
+        false
     }
     fn step_4(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.alu.set_inputs(((cpu.lookup_address.address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
