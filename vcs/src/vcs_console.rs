@@ -54,7 +54,7 @@ impl VcsConsole {
             console_type,
             total_ticks: 0,
             cpu_runner: M6502Runner::new(M6502Version::AtariVcs),
-            addr: AddressBus { address: 0 , write: false, byte: 0, is_accumulator: false, bus_state: M6502AddressBus::None },
+            addr: AddressBus { address: 0 , write: false, byte: 0, is_accumulator: false },// bus_state: M6502AddressBus::None },
             inframe: RwLock::new(false),
             video_frame: vec![0; 0],
             audio_frame: vec![0.; 0],

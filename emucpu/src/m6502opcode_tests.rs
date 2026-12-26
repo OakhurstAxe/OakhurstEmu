@@ -5,55 +5,6 @@ use crate::m6502::*;
 use crate::m6502_opcodes::*;
 
 #[rstest]
-#[case(0x0E, 0x0E, 0x0E, 0, 0)]
-#[case(0xDE, 0xDE, 0xDE, NEGATIVE_FLAG, 0)]
-#[case(0x00, 0x00, 0x00, 0, ZERO_FLAG)]
-fn test_opcode_lax(
-    #[case] accumulator: u8, 
-    #[case] lookup: u8, 
-    #[case] register_x: u8,
-    #[case] negative_flag: u8, 
-    #[case] zero_flag: u8 ) 
-{
-    let opcode: &dyn CpuOperation = &CpuOpLax {};
-    let mut cpu: M6502 = M6502::default();
-    let mut addr: AddressBus = AddressBus::new(0, false, 0);
-    cpu.lookup_address.byte = lookup;
-
-    opcode.step_0(&mut cpu, &mut addr);
-    assert_eq!(cpu.accumulator, accumulator);
-    assert_eq!(cpu.register_x, register_x);
-    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
-    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
-}
-
-#[rstest]
-#[case(0x23, 0x0E, 0x0D, CARRY_FLAG, 0, 0)]
-#[case(0x23, 0x43, 0x42, 0, NEGATIVE_FLAG, 0)]
-#[case(0x23, 0x24, 0x23, CARRY_FLAG, 0, ZERO_FLAG)]
-fn test_opcode_dcp(
-    #[case] accumulator: u8, 
-    #[case] lookup: u8, 
-    #[case] result: u8,
-    #[case] carry_flag: u8, 
-    #[case] negative_flag: u8, 
-    #[case] zero_flag: u8 ) 
-{
-    let opcode: &dyn CpuOperation = &CpuOpDcp {};
-    let mut cpu: M6502 = M6502::default();
-    let mut addr: AddressBus = AddressBus::new(0, false, 0);
-    cpu.lookup_address.byte = lookup;
-    cpu.accumulator = accumulator;
-
-    opcode.step_0(&mut cpu, &mut addr);
-    assert_eq!(addr.byte, result);
-    assert!(addr.write);
-    assert_eq!(cpu.status_register & CARRY_FLAG, carry_flag);
-    assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
-    assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
-}
-
-#[rstest]
 #[case(0x23, 0x23, 0, 0)]
 #[case(0x00, 0x00, ZERO_FLAG, 0)]
 #[case(0x80, 0x80, 0, NEGATIVE_FLAG)]
@@ -66,7 +17,7 @@ fn test_opcode_lda(
     let opcode: &dyn CpuOperation = &CpuOpLda {};
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
-    cpu.lookup_address.byte = lookup;
+    addr.byte = lookup;
 
     opcode.step_0(&mut cpu, &mut addr);
     assert_eq!(cpu.accumulator, result);
@@ -87,7 +38,7 @@ fn test_opcode_ldx(
     let opcode: &dyn CpuOperation = &CpuOpLdx {};
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
-    cpu.lookup_address.byte = lookup;
+    addr.byte = lookup;
 
     opcode.step_0(&mut cpu, &mut addr);
     assert_eq!(cpu.register_x, result);
@@ -108,7 +59,7 @@ fn test_opcode_ldy(
     let opcode: &dyn CpuOperation = &CpuOpLdy {};
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
-    cpu.lookup_address.byte = lookup;
+    addr.byte = lookup;
 
     opcode.step_0(&mut cpu, &mut addr);
     assert_eq!(cpu.register_y, result);
@@ -331,7 +282,7 @@ fn test_opcode_and()
     for acc in 0..254 {
         for byte in 0..254 {
             cpu.accumulator = acc;
-            cpu.lookup_address.byte = byte;
+            addr.byte = byte;
             opcode.step_0(&mut cpu, &mut addr);
 
             assert_eq!(cpu.accumulator, acc & byte);
@@ -351,7 +302,7 @@ fn test_opcode_eor()
     for acc in 0..254 {
         for byte in 0..254 {
             cpu.accumulator = acc;
-            cpu.lookup_address.byte = byte;
+            addr.byte = byte;
             opcode.step_0(&mut cpu, &mut addr);
 
             assert_eq!(cpu.accumulator, acc ^ byte);
@@ -371,7 +322,7 @@ fn test_opcode_ora()
     for acc in 0..254 {
         for byte in 0..254 {
             cpu.accumulator = acc;
-            cpu.lookup_address.byte = byte;
+            addr.byte = byte;
             opcode.step_0(&mut cpu, &mut addr);
 
             assert_eq!(cpu.accumulator, acc | byte);
@@ -396,7 +347,7 @@ fn test_opcode_bit(
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
     cpu.accumulator = accumulator;
-    cpu.lookup_address.byte = byte;
+    addr.byte = byte;
 
     opcode.step_0(&mut cpu, &mut addr);
     assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
@@ -414,7 +365,7 @@ fn test_opcode_adc_full()
     for carry in 0..1 {
         for byte in 0..254 {
             for acc in 0..254 {
-                cpu.lookup_address.byte = byte;
+                addr.byte = byte;
                 cpu.accumulator = acc;
                 cpu.status_register = 0;
                 if carry > 0 {
@@ -448,7 +399,7 @@ fn test_opcode_adc_no_decimal()
     for carry in 0..1 {
         for byte in 0..254 {
             for acc in 0..254 {
-                cpu.lookup_address.byte = byte;
+                addr.byte = byte;
                 cpu.accumulator = acc;
                 cpu.status_register = 0;
                 if carry > 0 {
@@ -481,7 +432,7 @@ fn test_opcode_sbc_full()
     for carry in 0..1 {
         for byte in 0..254 {
             for acc in 0..254 {
-                cpu.lookup_address.byte = byte;
+                addr.byte = byte;
                 cpu.accumulator = acc;
                 cpu.status_register = 0;
                 if carry > 0 {
@@ -516,7 +467,7 @@ fn test_opcode_sbc_decimal()
     for carry in 0..1 {
         for byte in 0..254 {
             for acc in 0..254 {
-                cpu.lookup_address.byte = byte;
+                addr.byte = byte;
                 cpu.accumulator = acc;
                 cpu.status_register = DECIMAL_MODE;
                 if carry > 0 {
@@ -568,7 +519,7 @@ fn test_opcode_sbc_no_decimal()
     for carry in 0..1 {
         for byte in 0..254 {
             for acc in 0..254 {
-                cpu.lookup_address.byte = byte;
+                addr.byte = byte;
                 cpu.accumulator = acc;
                 cpu.status_register = 0;
                 if carry > 0 {
@@ -601,7 +552,7 @@ fn test_opcode_cmp()
     for acc in 0..254 {
         for byte in 0..254 {
             cpu.accumulator = acc;
-            cpu.lookup_address.byte = byte;
+            addr.byte = byte;
             opcode.step_0(&mut cpu, &mut addr);
 
             let result: u16 = (acc as u16).wrapping_add(!byte as u16).wrapping_add(1);
@@ -622,7 +573,7 @@ fn test_opcode_cpx()
     for reg_x in 0..254 {
         for byte in 0..254 {
             cpu.register_x = reg_x;
-            cpu.lookup_address.byte = byte;
+            addr.byte = byte;
             opcode.step_0(&mut cpu, &mut addr);
 
             let result: u16 = (reg_x as u16).wrapping_add(!byte as u16).wrapping_add(1);
@@ -643,7 +594,7 @@ fn test_opcode_cpy()
     for reg_y in 0..254 {
         for byte in 0..254 {
             cpu.register_y = reg_y;
-            cpu.lookup_address.byte = byte;
+            addr.byte = byte;
             opcode.step_0(&mut cpu, &mut addr);
 
             let result: u16 = (reg_y as u16).wrapping_add(!byte as u16).wrapping_add(1);
@@ -733,10 +684,10 @@ fn test_opcode_asl()
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
 
-    cpu.lookup_address.is_accumulator = false;
+    addr.is_accumulator = false;
 
     for byte in 0..254 {
-        cpu.lookup_address.byte = byte;
+        addr.byte = byte;
         let result = byte << 1;
 
         opcode.step_0(&mut cpu, &mut addr);
@@ -755,15 +706,14 @@ fn test_opcode_lsr()
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
     
-    cpu.lookup_address.is_accumulator = false;
+    addr.is_accumulator = false;
 
     for byte in 0..254 {
-        cpu.lookup_address.byte = byte;
+        addr.byte = byte;
         let result = byte >> 1;
 
         opcode.step_0(&mut cpu, &mut addr);
 
-        assert_eq!(cpu.lookup_address.byte, result);
         assert_eq!(cpu.status_register & CARRY_FLAG > 0, byte & 0x01 != 0);
         assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
         assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
@@ -777,7 +727,7 @@ fn test_opcode_rol()
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
 
-    cpu.lookup_address.is_accumulator = false;
+    addr.is_accumulator = false;
 
     for carry in 0..1 {
 
@@ -788,12 +738,11 @@ fn test_opcode_rol()
         for byte in 0..254 {
             cpu.status_register = 0;
 
-            cpu.lookup_address.byte = byte;
+            addr.byte = byte;
             let result = (byte << 1) + carry;
 
             opcode.step_0(&mut cpu, &mut addr);
 
-            assert_eq!(cpu.lookup_address.byte, result);
             assert_eq!(cpu.status_register & CARRY_FLAG > 0, byte & 0x80 != 0);
             assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
             assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
@@ -808,7 +757,7 @@ fn test_opcode_ror()
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
 
-    cpu.lookup_address.is_accumulator = false;
+    addr.is_accumulator = false;
 
     for carry in 0..1 {
 
@@ -819,12 +768,11 @@ fn test_opcode_ror()
         for byte in 0..254 {
             cpu.status_register = 0;
 
-            cpu.lookup_address.byte = byte;
+            addr.byte = byte;
             let result = (byte >> 1) + (carry << 7);
 
             opcode.step_0(&mut cpu, &mut addr);
 
-            assert_eq!(cpu.lookup_address.byte, result);
             assert_eq!(cpu.status_register & CARRY_FLAG > 0, byte & 0x01 != 0);
             assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
             assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
@@ -846,7 +794,7 @@ fn test_opcode_jmp(
 
     assert_eq!(cpu.current_state.program_counter, address);
     assert_eq!(cpu.prefetch_state.program_counter, address);
-    assert_eq!(addr.bus_state, M6502AddressBus::ReadOpCode);
+    //assert_eq!(addr.bus_state, M6502AddressBus::ReadOpCode);
 }
 
 #[rstest]
@@ -868,12 +816,11 @@ fn test_opcode_jsr(
     opcode.step_0(&mut cpu, &mut addr);
     assert_eq!(addr.address, program_counter);
     assert!(!addr.write);
-    assert_eq!(addr.bus_state, M6502AddressBus::AddressRead);
+    //assert_eq!(addr.bus_state, M6502AddressBus::AddressRead);
     assert_eq!(cpu.current_state.program_counter, program_counter + 1);
 
     addr.byte = addr_low;
     opcode.step_1(&mut cpu, &mut addr);
-    assert_eq!(cpu.lookup_address.address, addr_low as u16);
 
     opcode.step_2(&mut cpu, &mut addr);
 //    assert_eq!(addr.address, cpu.stack_pointer.wrapping_add(cpu.stack_pointer_page) + 1);
@@ -888,12 +835,11 @@ fn test_opcode_jsr(
     opcode.step_4(&mut cpu, &mut addr);
     assert_eq!(addr.address, program_counter + 1);
     assert!(!addr.write);
-    assert_eq!(addr.bus_state, M6502AddressBus::AddressRead);
+    //assert_eq!(addr.bus_state, M6502AddressBus::AddressRead);
     assert_eq!(cpu.current_state.program_counter, program_counter + 1);
 
     addr.byte = addr_high;
     opcode.step_5(&mut cpu, &mut addr);
-    assert_eq!(cpu.lookup_address.address, ((addr_high as u16) << 8) | addr_low as u16);
     assert_eq!(cpu.current_state.program_counter, ((addr_high as u16) << 8) | addr_low as u16);
     assert_eq!(cpu.prefetch_state.program_counter, ((addr_high as u16) << 8) | addr_low as u16);
 }

@@ -68,7 +68,7 @@ fn test_opcodes() {
         for test_config in &mut config {
 println!("Next run Opcode: {}", file_name);
             let mut cpu: M6502Runner = M6502Runner::new(M6502Version::AtariVcs);
-            let mut addr: AddressBus = AddressBus { address: 0 , write: false, byte: 0x01, is_accumulator: false, bus_state: M6502AddressBus::None };
+            let mut addr: AddressBus = AddressBus { address: 0 , write: false, byte: 0x01, is_accumulator: false };// bus_state: M6502AddressBus::None };
 
             cpu.cpu.stack_pointer_page = 0x100;
             cpu.cpu.current_state.program_counter = test_config.initial_state.pc;
@@ -81,7 +81,7 @@ println!("Next run Opcode: {}", file_name);
             cpu.cpu.current_state.op_code = 0x0c;
             cpu.is_reset_set = false;
             cpu.runner_step = M6502RunnerStep::ReadPc;
-            addr.bus_state = M6502AddressBus::ReadOpCode;     
+            //addr.bus_state = M6502AddressBus::ReadOpCode;     
             addr.address = test_config.initial_state.pc;
 
             for cycle in &test_config.cycles {
