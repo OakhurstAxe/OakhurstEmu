@@ -308,7 +308,7 @@ impl OpCodesUtils {
             println!("Stack underflow PC:{}  sp:{}", cpu.program_counter, cpu.stack_pointer);
         }
         cpu.stack_pointer = cpu.stack_pointer.wrapping_add(1);
-        addr.cpu_read(cpu.stack_pointer_page | cpu.stack_pointer as u16);
+        addr.addr_read(cpu.stack_pointer_page | cpu.stack_pointer as u16);
     }
 
     pub fn get_status_flag(cpu: &M6502, flag: u8) -> u8 {
@@ -611,7 +611,7 @@ impl CpuOperation for CpuOpPhp {
 pub(crate) struct CpuOpPla {}
 impl CpuOperation for CpuOpPla {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.cpu_read(cpu.stack_pointer_page | cpu.stack_pointer as u16);
+        addr.addr_read(cpu.stack_pointer_page | cpu.stack_pointer as u16);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -628,7 +628,7 @@ impl CpuOperation for CpuOpPla {
 pub(crate) struct CpuOpPlp {}
 impl CpuOperation for CpuOpPlp {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.cpu_read(cpu.stack_pointer_page | cpu.stack_pointer as u16);
+        addr.addr_read(cpu.stack_pointer_page | cpu.stack_pointer as u16);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {

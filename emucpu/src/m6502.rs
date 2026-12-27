@@ -30,11 +30,6 @@ impl AddressBus {
         }
     }
 
-    pub fn cpu_read(&mut self, address: u16) {
-        self.address = address;
-        self.write = false;
-    }
-
     pub fn addr_read(&mut self, address: u16) {
         self.address = address;
         self.write = false;
@@ -44,22 +39,6 @@ impl AddressBus {
         self.address = address;
         self.byte = byte;
         self.write = true;
-    }
-}
-
-#[derive(Default, Clone, Copy)]
-pub struct M6502Status {
-    pub program_counter: u16,
-    pub op_code: u16,
-    //pub status_byte: u8,
-}
-impl M6502Status {
-    pub fn new() -> M6502Status {
-        Self {
-            program_counter: 0,
-            op_code: 0x100,
-            //status_byte: 0,
-        }
     }
 }
 
@@ -120,14 +99,6 @@ pub enum M6502RunnerStep {
     AddressStepLoadByte,
     OpCodeStep,
     OpCodeWrite,
-}
-
-#[derive(PartialEq, Debug)]
-pub enum M6502AddressBus {
-    ReadOpCode,
-    AddressRead,
-    CpuRead,
-    None
 }
 
 pub struct M6502Runner {

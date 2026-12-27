@@ -335,7 +335,7 @@ impl AddressMethod for AddressMethodAccumulator {
 pub struct AddressMethodImmediate {}
 impl AddressMethod for AddressMethodImmediate {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.cpu_read(cpu.program_counter);
+        addr.addr_read(cpu.program_counter);
         cpu.program_counter = cpu.program_counter.wrapping_add(1);
         true
     }
@@ -349,7 +349,7 @@ impl AddressMethod for AddressMethodZero {
         false
     }
     fn step_1(&self, _cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.cpu_read(addr.byte as u16);
+        addr.addr_read(addr.byte as u16);
         true
     }
 }
@@ -362,11 +362,11 @@ impl AddressMethod for AddressMethodZeroX {
         false
     }
     fn step_1(&self, _cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.cpu_read((addr.byte) as u16);
+        addr.addr_read((addr.byte) as u16);
         false
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.cpu_read((addr.address.wrapping_add(cpu.register_x as u16)) & 0x00FF);
+        addr.addr_read((addr.address.wrapping_add(cpu.register_x as u16)) & 0x00FF);
         true
     }
 }
@@ -383,7 +383,7 @@ impl AddressMethod for AddressMethodZeroY {
         false        
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.cpu_read((addr.address.wrapping_add(cpu.register_y as u16)) & 0x00FF);
+        addr.addr_read((addr.address.wrapping_add(cpu.register_y as u16)) & 0x00FF);
         true
     }
 }
@@ -403,7 +403,7 @@ impl AddressMethod for AddressMethodAbsolute {
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.working_address |= (addr.byte as u16) << 8;
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         true
     }
 }
@@ -432,14 +432,14 @@ impl AddressMethod for AddressMethodAbsoluteX {
             addr.addr_read(cpu.working_address);
             return false;
         }
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         true
     }
     fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.alu.set_inputs(((cpu.working_address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
         cpu.alu.execute(M6502AluOp::Add);
         cpu.working_address = (cpu.alu.result as u16) << 8 | cpu.working_address & 0x00FF;
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         true
     }
 }
@@ -471,7 +471,7 @@ impl AddressMethod for AddressMethodAbsoluteXReadModifyWrite {
         cpu.alu.set_inputs(((cpu.working_address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
         cpu.alu.execute(M6502AluOp::Add);
         cpu.working_address = (cpu.alu.result as u16) << 8 | cpu.working_address & 0x00FF;
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         true
     }
 }
@@ -499,14 +499,14 @@ impl AddressMethod for AddressMethodAbsoluteYReadModifyWrite {
             addr.addr_read(cpu.working_address);
             return false;
         }
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         false
     }
     fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.alu.set_inputs(((cpu.working_address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
         cpu.alu.execute(M6502AluOp::Add);
         cpu.working_address = (cpu.alu.result as u16) << 8 | cpu.working_address & 0x00FF;
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         true
     }
 }
@@ -534,14 +534,14 @@ impl AddressMethod for AddressMethodAbsoluteY {
             addr.addr_read(cpu.working_address);
             return false;
         }
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         true
     }
     fn step_3(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.alu.set_inputs(((cpu.working_address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
         cpu.alu.execute(M6502AluOp::Add);
         cpu.working_address = (cpu.alu.result as u16) << 8 | cpu.working_address & 0x00FF;
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         true
     }
 }
@@ -572,7 +572,7 @@ impl AddressMethod for AddressMethodIndirect {
     }
     fn step_4(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.working_address = (addr.byte as u16) << 8 | cpu.working_address & 0x00FF;
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         true
     }
 }
@@ -602,7 +602,7 @@ impl AddressMethod for AddressMethodIndirectX {
     }
     fn step_4(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.working_address = (addr.byte as u16) << 8 | cpu.working_address & 0x00FF;
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         true
     }
 }
@@ -635,7 +635,7 @@ impl AddressMethod for AddressMethodIndirectY {
         cpu.alu.set_inputs(((cpu.working_address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
         cpu.alu.execute(M6502AluOp::Add);
         cpu.working_address = (cpu.alu.result as u16) << 8 | cpu.working_address & 0x00FF;
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         true
     }    
 }
@@ -667,14 +667,14 @@ impl AddressMethod for AddressMethodIndirectYReadModifyWrite {
             addr.addr_read(cpu.working_address);
             return false;
         }
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         false
     }
     fn step_4(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.alu.set_inputs(((cpu.working_address & 0xFF00) >> 8)  as u8, 0, cpu.alu.carry_out);
         cpu.alu.execute(M6502AluOp::Add);
         cpu.working_address = (cpu.alu.result as u16) << 8 | cpu.working_address & 0x00FF;
-        addr.cpu_read(cpu.working_address);
+        addr.addr_read(cpu.working_address);
         true
     }    
 }
