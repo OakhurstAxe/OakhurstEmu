@@ -8,7 +8,7 @@ vcs = { path = "../vcs" }
 nes = { path = "../nes" }
 neogeo = { path = "../neogeo" }
 bevy = { version = "0.20.1", default-features = false, features = [ "ui" ] }
-rfd = { version = "0.17.2" }
+rfd = { version = "0.18.0" }
 
 [profile.release]
 opt-level = "z"     # Optimize for size aggressively ("s" can also be used)

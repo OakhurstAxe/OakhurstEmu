@@ -18,7 +18,6 @@ pub struct AddressBus {
     pub write: bool,
     pub byte: u8,
     pub is_accumulator: bool,
-    //pub bus_state: M6502AddressBus,
 }
 
 impl AddressBus {
@@ -28,27 +27,23 @@ impl AddressBus {
             write,
             byte,
             is_accumulator: false,
-            //bus_state: M6502AddressBus::None,
         }
     }
 
     pub fn cpu_read(&mut self, address: u16) {
         self.address = address;
         self.write = false;
-        //self.bus_state = M6502AddressBus::CpuRead;
     }
 
     pub fn addr_read(&mut self, address: u16) {
         self.address = address;
         self.write = false;
-        //self.bus_state = M6502AddressBus::AddressRead;
     }
 
     pub fn addr_write(&mut self, address: u16, byte: u8) {
         self.address = address;
         self.byte = byte;
         self.write = true;
-        //self.bus_state = M6502AddressBus::AddressRead;
     }
 }
 
@@ -56,23 +51,21 @@ impl AddressBus {
 pub struct M6502Status {
     pub program_counter: u16,
     pub op_code: u16,
-    pub status_byte: u8,
-    pub is_op_code_updated: bool,
+    //pub status_byte: u8,
 }
 impl M6502Status {
     pub fn new() -> M6502Status {
         Self {
             program_counter: 0,
             op_code: 0x100,
-            status_byte: 0,
-            is_op_code_updated: false,
+            //status_byte: 0,
         }
     }
 }
 
 pub struct M6502 {
-    pub prefetch_state: M6502Status,
-    pub current_state: M6502Status,
+    pub program_counter: u16,
+    pub op_code: u16,
     pub stack_pointer_page: u16,
     pub stack_pointer: u8,
     pub accumulator: u8,
@@ -93,8 +86,8 @@ pub struct M6502 {
 impl Default for M6502 {
     fn default() -> Self {
         Self {
-            prefetch_state: M6502Status::new(),
-            current_state: M6502Status::new(),
+            program_counter: 0,
+            op_code: 0,
             stack_pointer_page: 0x100,
             stack_pointer: 0,
             accumulator: 0,
@@ -214,19 +207,19 @@ impl M6502Runner {
     }
 
     fn reset(&mut self) {
-        self.cpu.current_state.op_code = 0x100;
+        self.cpu.op_code = 0x100;
         self.runner_step = M6502RunnerStep::OpCodeStep;
         self.is_reset_set = false;
     }
 
     fn nmi(&mut self) {
-        self.cpu.current_state.op_code = 0x101;
+        self.cpu.op_code = 0x101;
         self.runner_step = M6502RunnerStep::OpCodeStep;
         self.cpu.is_nmi_set = false;
     }
 
     fn irq(&mut self) {
-        self.cpu.current_state.op_code = 0x102;
+        self.cpu.op_code = 0x102;
         self.runner_step = M6502RunnerStep::OpCodeStep;
     }
 
@@ -237,15 +230,15 @@ impl M6502Runner {
         } else if self.cpu.is_nmi_set {
             self.cpu.is_nmi_set = false;
             self.nmi();
-        } else if self.cpu.is_irq_set && (self.cpu.current_state.status_byte & INTERRUPT_FLAG) == 0 {
+        } else if self.cpu.is_irq_set && OpCodesUtils::get_status_flag(&self.cpu, INTERRUPT_FLAG) == 0 {
             self.cpu.is_irq_set = false;
             self.irq();
         } else {
             self.runner_step = M6502RunnerStep::AddressStep;
-            self._op_code_ticks.check_ticks(self.cpu.current_state.program_counter, self.cpu.current_state.op_code, self.tick_count);
-            self.cpu.current_state.op_code = self.cpu.prefetch_state.op_code;
-            //println!("PC: {:x}, opcode: {:x} ", self.cpu.current_state.program_counter, self.cpu.current_state.op_code);
-            self.cpu.current_state.program_counter = self.cpu.current_state.program_counter.wrapping_add(1);
+            self._op_code_ticks.check_ticks(self.cpu.program_counter, self.cpu.op_code, self.tick_count);
+            self.cpu.op_code = addr.byte as u16;
+            //println!("PC: {:x}, opcode: {:x} ", self.cpu.program_counter, self.cpu.op_code);
+            self.cpu.program_counter = self.cpu.program_counter.wrapping_add(1);
             self.tick_count = 0;
         }
     }
@@ -264,7 +257,6 @@ impl M6502Runner {
             self.cpu.is_halted = false;
             return true;
         }
-
         false
     }
 
@@ -276,35 +268,23 @@ impl M6502Runner {
             return;
         }
 
-        self.cpu.prefetch_state.op_code = addr.byte as u16;
-        self.cpu.prefetch_state.is_op_code_updated = true;
-
         if self.runner_step == M6502RunnerStep::AddressStepLoadByte {
             self.runner_step = M6502RunnerStep::OpCodeStep;
         }
 
         // Geting new op code
-        if self.runner_step == M6502RunnerStep::ReadPc &&
-            self.cpu.prefetch_state.is_op_code_updated &&
-            self.cpu.prefetch_state.program_counter == self.cpu.current_state.program_counter {
+        if self.runner_step == M6502RunnerStep::ReadPc {
             self.read_program_counter(addr);
-        }
-
-        // Prefetch uses status register before opcode tick
-        self.cpu.prefetch_state.status_byte = self.cpu.status_register;
-        if self.cpu.prefetch_state.program_counter != self.cpu.current_state.program_counter {
-            self.cpu.prefetch_state.program_counter = self.cpu.current_state.program_counter;
-            self.cpu.prefetch_state.is_op_code_updated = false;
         }
 
         if self.runner_step == M6502RunnerStep::OpCodeWrite {
             self.runner_step = M6502RunnerStep::ReadPc;
-            addr.addr_read(self.cpu.current_state.program_counter);
+            addr.addr_read(self.cpu.program_counter);
         }
 
         // Calling address/op tick
         if self.runner_step == M6502RunnerStep::AddressStep {
-            if self.address_method_lookup[self.cpu.current_state.op_code as usize].execute(&mut self.cpu, addr, self.address_step) {
+            if self.address_method_lookup[self.cpu.op_code as usize].execute(&mut self.cpu, addr, self.address_step) {
                 self.address_step = 0;
                 self.runner_step = M6502RunnerStep::AddressStepLoadByte;
             } else {
@@ -312,18 +292,18 @@ impl M6502Runner {
             }
         } 
 
-        if self.runner_step == M6502RunnerStep::AddressStepLoadByte && !self.op_code_lookup[self.cpu.current_state.op_code as usize].needs_addr_byte(addr) {
+        if self.runner_step == M6502RunnerStep::AddressStepLoadByte && !self.op_code_lookup[self.cpu.op_code as usize].needs_addr_byte(addr) {
             self.runner_step = M6502RunnerStep::OpCodeStep;
         }
 
         if self.runner_step == M6502RunnerStep::OpCodeStep {
-            if self.op_code_lookup[self.cpu.current_state.op_code as usize].execute(&mut self.cpu, addr, self.op_step) {
+            if self.op_code_lookup[self.cpu.op_code as usize].execute(&mut self.cpu, addr, self.op_step) {
                 self.op_step = 0;
                 if addr.write {
                     self.runner_step = M6502RunnerStep::OpCodeWrite;
                 } else {
                     self.runner_step = M6502RunnerStep::ReadPc;
-                    addr.addr_read(self.cpu.current_state.program_counter);
+                    addr.addr_read(self.cpu.program_counter);
                 }
             } else {
                 self.op_step += 1;

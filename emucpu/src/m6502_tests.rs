@@ -71,17 +71,15 @@ println!("Next run Opcode: {}", file_name);
             let mut addr: AddressBus = AddressBus { address: 0 , write: false, byte: 0x01, is_accumulator: false };// bus_state: M6502AddressBus::None };
 
             cpu.cpu.stack_pointer_page = 0x100;
-            cpu.cpu.current_state.program_counter = test_config.initial_state.pc;
-            cpu.cpu.prefetch_state.program_counter = test_config.initial_state.pc;
+            cpu.cpu.program_counter = test_config.initial_state.pc;
             cpu.cpu.accumulator = test_config.initial_state.a;
             cpu.cpu.register_x = test_config.initial_state.x;
             cpu.cpu.register_y = test_config.initial_state.y;
             cpu.cpu.status_register = test_config.initial_state.p;
             cpu.cpu.stack_pointer = test_config.initial_state.s;
-            cpu.cpu.current_state.op_code = 0x0c;
+            cpu.cpu.op_code = 0x0c;
             cpu.is_reset_set = false;
             cpu.runner_step = M6502RunnerStep::ReadPc;
-            //addr.bus_state = M6502AddressBus::ReadOpCode;     
             addr.address = test_config.initial_state.pc;
 
             for cycle in &test_config.cycles {
@@ -110,7 +108,7 @@ println!("addr address: {:x} value: {:x} write: {}", addr.address, addr.byte, ad
                 cpu.execute_tick(&mut addr);
 
             }
-            assert_eq!(test_config.final_state.pc, cpu.cpu.current_state.program_counter);
+            assert_eq!(test_config.final_state.pc, cpu.cpu.program_counter);
             assert_eq!(test_config.final_state.p, cpu.cpu.status_register);
             assert_eq!(test_config.final_state.a, cpu.cpu.accumulator);
             assert_eq!(test_config.final_state.x, cpu.cpu.register_x);

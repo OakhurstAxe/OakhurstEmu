@@ -207,7 +207,7 @@ fn test_opcode_tsx(
     cpu.stack_pointer = stack_pointer;
 
     opcode.step_0(&mut cpu, &mut addr);
-    assert_eq!(cpu.register_x, stack_pointer as u8);
+    assert_eq!(cpu.register_x, stack_pointer);
     assert_eq!(cpu.status_register & ZERO_FLAG, zero_flag);
     assert_eq!(cpu.status_register & NEGATIVE_FLAG, negative_flag);
 }
@@ -448,60 +448,6 @@ fn test_opcode_sbc_full()
                 assert_eq!(cpu.accumulator, result);
                 assert_eq!(cpu.status_register & OVERFLOW_FLAG > 0, (acc & 0x80 == (byte ^ 0xFF) & 0x80) && (acc & 0x80 != result & 0x80));
                 assert_eq!(cpu.status_register & CARRY_FLAG > 0, oveflow | oveflow2);
-                assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
-                assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
-            }
-        }
-    }
-}
-
-
-// This test is incorrect, CPU is working as expected except for maby
-// invalid non BCD cases
-fn test_opcode_sbc_decimal()
-{
-    let opcode: &dyn CpuOperation = &CpuOpSbc {};
-    let mut cpu: M6502 = M6502::default();
-    let mut addr: AddressBus = AddressBus::new(0, false, 0);
-
-    for carry in 0..1 {
-        for byte in 0..254 {
-            for acc in 0..254 {
-                addr.byte = byte;
-                cpu.accumulator = acc;
-                cpu.status_register = DECIMAL_MODE;
-                if carry > 0 {
-                    cpu.status_register |= CARRY_FLAG;
-                }
-
-                opcode.step_0(&mut cpu, &mut addr);
-
-                let result = acc.wrapping_sub(byte).wrapping_sub(1 - carry);
-
-                let mut result_low = (acc & 0x0F).wrapping_sub(byte & 0x0F).wrapping_sub(1 - carry);
-                let mut result_high = (acc >> 4).wrapping_sub(byte >> 4);
-                
-                let mut borrow = 0;
-                if (result_low & 0x10) != 0 {
-                    borrow = 1;
-                    result_low = result_low.wrapping_add(10) & 0x0F;
-                }
-
-                result_high = result_high.wrapping_sub(borrow);
-
-                let mut carry_out = 0;
-                if (result_high & 0x10) != 0 {
-                    result_high = result_high.wrapping_add(10) & 0x0F;
-                    carry_out = 1;
-                }
-                let digital_result = (result_high << 4) | result_low; 
-
-                let (over_result, oveflow) = ((acc >> 4) & 0x0F).overflowing_add((byte >> 4) & 0x0F);
-                let (_result, oveflow2) = over_result.overflowing_add(borrow);
-                println!("acc: {:#04X}, byte: {:#04X}, borrow: {}, result_low: {:#04X}, result_high: {:#04X}, half_carry: {}, digital_result: {:#04X}, overflow: {}, overflow2: {}\n", acc, byte, carry, result_low, result_high, borrow, digital_result, oveflow, oveflow2);
-                assert_eq!(cpu.accumulator, digital_result);
-                assert_eq!(cpu.status_register & OVERFLOW_FLAG > 0, (acc & 0x80 == byte & 0x80) && (acc & 0x80 != result & 0x80));
-                assert_eq!(cpu.status_register & CARRY_FLAG > 0, (carry_out > 0) | oveflow | oveflow2);
                 assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
                 assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
             }
@@ -792,9 +738,7 @@ fn test_opcode_jmp(
 
     opcode.step_0(&mut cpu, &mut addr);
 
-    assert_eq!(cpu.current_state.program_counter, address);
-    assert_eq!(cpu.prefetch_state.program_counter, address);
-    //assert_eq!(addr.bus_state, M6502AddressBus::ReadOpCode);
+    assert_eq!(cpu.program_counter, address);
 }
 
 #[rstest]
@@ -811,37 +755,36 @@ fn test_opcode_jsr(
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
     addr.address = address;
     cpu.status_register = status_register;
-    cpu.current_state.program_counter = program_counter;
+    cpu.program_counter = program_counter;
 
     opcode.step_0(&mut cpu, &mut addr);
     assert_eq!(addr.address, program_counter);
     assert!(!addr.write);
     //assert_eq!(addr.bus_state, M6502AddressBus::AddressRead);
-    assert_eq!(cpu.current_state.program_counter, program_counter + 1);
+    assert_eq!(cpu.program_counter, program_counter + 1);
 
     addr.byte = addr_low;
     opcode.step_1(&mut cpu, &mut addr);
 
     opcode.step_2(&mut cpu, &mut addr);
 //    assert_eq!(addr.address, cpu.stack_pointer.wrapping_add(cpu.stack_pointer_page) + 1);
-    assert_eq!(addr.byte as u16, (cpu.current_state.program_counter & 0xff00) >> 8);
+    assert_eq!(addr.byte as u16, (cpu.program_counter & 0xff00) >> 8);
     assert!(addr.write);
 
     opcode.step_3(&mut cpu, &mut addr);
     assert_eq!(addr.address, (cpu.stack_pointer_page | cpu.stack_pointer as u16) + 1);
-    assert_eq!(addr.byte as u16, cpu.current_state.program_counter & 0x00ff);
+    assert_eq!(addr.byte as u16, cpu.program_counter & 0x00ff);
     assert!(addr.write);
 
     opcode.step_4(&mut cpu, &mut addr);
     assert_eq!(addr.address, program_counter + 1);
     assert!(!addr.write);
     //assert_eq!(addr.bus_state, M6502AddressBus::AddressRead);
-    assert_eq!(cpu.current_state.program_counter, program_counter + 1);
+    assert_eq!(cpu.program_counter, program_counter + 1);
 
     addr.byte = addr_high;
     opcode.step_5(&mut cpu, &mut addr);
-    assert_eq!(cpu.current_state.program_counter, ((addr_high as u16) << 8) | addr_low as u16);
-    assert_eq!(cpu.prefetch_state.program_counter, ((addr_high as u16) << 8) | addr_low as u16);
+    assert_eq!(cpu.program_counter, ((addr_high as u16) << 8) | addr_low as u16);
 }
 
 #[rstest]
@@ -858,7 +801,7 @@ fn test_opcode_rts(
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
     addr.address = address;
     cpu.status_register = status_register;
-    cpu.current_state.program_counter = program_counter;
+    cpu.program_counter = program_counter;
 
     opcode.step_0(&mut cpu, &mut addr);
     assert_eq!(addr.address, cpu.stack_pointer_page | cpu.stack_pointer as u16);
@@ -866,13 +809,13 @@ fn test_opcode_rts(
 
     addr.byte = addr_low;
     opcode.step_1(&mut cpu, &mut addr);
-    //assert_eq!(cpu.current_state.program_counter, addr_low as u16);
+    //assert_eq!(cpu.program_counter, addr_low as u16);
     assert_eq!(addr.address, cpu.stack_pointer_page | cpu.stack_pointer as u16);
     assert!(!addr.write);
 
     addr.byte = addr_high;
     opcode.step_2(&mut cpu, &mut addr);
-    //assert_eq!(cpu.current_state.program_counter, (((addr_high as u16) << 8) | addr_low as u16) + 1);
+    //assert_eq!(cpu.program_counter, (((addr_high as u16) << 8) | addr_low as u16) + 1);
 }
 
 #[rstest]
@@ -887,14 +830,14 @@ fn test_opcode_bpl(
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
     addr.byte = byte;
-    cpu.current_state.program_counter = program_counter;
+    cpu.program_counter = program_counter;
     cpu.status_register |= negative_flag;
 
     opcode.step_0(&mut cpu, &mut addr);
     if negative_flag > 0 {
-        assert_eq!(cpu.current_state.program_counter, program_counter);
+        assert_eq!(cpu.program_counter, program_counter);
     } else {
-        //assert_eq!(cpu.current_state.program_counter, program_counter.wrapping_add(byte as u16));
+        //assert_eq!(cpu.program_counter, program_counter.wrapping_add(byte as u16));
     }
 }
 
@@ -910,14 +853,14 @@ fn test_opcode_bmi(
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
     addr.byte = byte;
-    cpu.current_state.program_counter = program_counter;
+    cpu.program_counter = program_counter;
     cpu.status_register |= negative_flag;
 
     opcode.step_0(&mut cpu, &mut addr);
 //    if negative_flag > 0 {
-//        assert_eq!(cpu.current_state.program_counter, program_counter.wrapping_add(byte as u16));
+//        assert_eq!(cpu.program_counter, program_counter.wrapping_add(byte as u16));
 //    } else {
-//        assert_eq!(cpu.current_state.program_counter, program_counter);
+//        assert_eq!(cpu.program_counter, program_counter);
 //    }
 }
 
@@ -933,14 +876,14 @@ fn test_opcode_bvc(
     let mut cpu: M6502 = M6502::default();
     let mut addr: AddressBus = AddressBus::new(0, false, 0);
     addr.byte = byte;
-    cpu.current_state.program_counter = program_counter;
+    cpu.program_counter = program_counter;
     cpu.status_register |= overflow_flag;
 
     opcode.step_0(&mut cpu, &mut addr);
 //    if overflow_flag > 0 {
-//        assert_eq!(cpu.current_state.program_counter, program_counter);
+//        assert_eq!(cpu.program_counter, program_counter);
 //    } else {
-//        assert_eq!(cpu.current_state.program_counter, program_counter.wrapping_add(byte as u16));
+//        assert_eq!(cpu.program_counter, program_counter.wrapping_add(byte as u16));
 //    }
 }
 

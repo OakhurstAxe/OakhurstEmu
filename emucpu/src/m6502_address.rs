@@ -317,7 +317,7 @@ impl AddressMethod for AddressMethodError {
 pub struct AddressMethodNull {}
 impl AddressMethod for AddressMethodNull {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
+        addr.addr_read(cpu.program_counter);
         true
     }
 }
@@ -327,7 +327,7 @@ impl AddressMethod for AddressMethodAccumulator {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         addr.byte = cpu.accumulator;
         addr.is_accumulator = true;
-        addr.addr_read(cpu.current_state.program_counter);
+        addr.addr_read(cpu.program_counter);
         false
     }
 }
@@ -335,8 +335,8 @@ impl AddressMethod for AddressMethodAccumulator {
 pub struct AddressMethodImmediate {}
 impl AddressMethod for AddressMethodImmediate {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.cpu_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.cpu_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         true
     }
 }
@@ -344,8 +344,8 @@ impl AddressMethod for AddressMethodImmediate {
 pub struct AddressMethodZero {}
 impl AddressMethod for AddressMethodZero {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, _cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -357,8 +357,8 @@ impl AddressMethod for AddressMethodZero {
 pub struct AddressMethodZeroX {}
 impl AddressMethod for AddressMethodZeroX {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, _cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -374,8 +374,8 @@ impl AddressMethod for AddressMethodZeroX {
 pub struct AddressMethodZeroY {}
 impl AddressMethod for AddressMethodZeroY {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, _cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -391,14 +391,14 @@ impl AddressMethod for AddressMethodZeroY {
 pub struct AddressMethodAbsolute {}
 impl AddressMethod for AddressMethodAbsolute {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.working_address = addr.byte as u16;
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -411,16 +411,16 @@ impl AddressMethod for AddressMethodAbsolute {
 pub struct AddressMethodAbsoluteX {}
 impl AddressMethod for AddressMethodAbsoluteX {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.working_address = addr.byte as u16;
         cpu.alu.set_inputs(addr.byte, cpu.register_x, false);
         cpu.alu.execute(M6502AluOp::Add);
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -447,16 +447,16 @@ impl AddressMethod for AddressMethodAbsoluteX {
 pub struct AddressMethodAbsoluteXReadModifyWrite {}
 impl AddressMethod for AddressMethodAbsoluteXReadModifyWrite {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.working_address = addr.byte as u16;
         cpu.alu.set_inputs(addr.byte, cpu.register_x, false);
         cpu.alu.execute(M6502AluOp::Add);
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -479,14 +479,14 @@ impl AddressMethod for AddressMethodAbsoluteXReadModifyWrite {
 pub struct AddressMethodAbsoluteYReadModifyWrite {}
 impl AddressMethod for AddressMethodAbsoluteYReadModifyWrite {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.working_address = addr.byte as u16;
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -514,16 +514,16 @@ impl AddressMethod for AddressMethodAbsoluteYReadModifyWrite {
 pub struct AddressMethodAbsoluteY {}
 impl AddressMethod for AddressMethodAbsoluteY {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.working_address = addr.byte as u16;
         cpu.alu.set_inputs(addr.byte, cpu.register_y, false);
         cpu.alu.execute(M6502AluOp::Add);
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -549,14 +549,14 @@ impl AddressMethod for AddressMethodAbsoluteY {
 pub struct AddressMethodIndirect {}
 impl AddressMethod for AddressMethodIndirect {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
         cpu.working_address = addr.byte as u16;
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_2(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -580,8 +580,8 @@ impl AddressMethod for AddressMethodIndirect {
 pub struct AddressMethodIndirectX {}
 impl AddressMethod for AddressMethodIndirectX {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, _cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -610,8 +610,8 @@ impl AddressMethod for AddressMethodIndirectX {
 pub struct AddressMethodIndirectY {}
 impl AddressMethod for AddressMethodIndirectY {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, _cpu: &mut M6502, addr: &mut AddressBus) -> bool {
@@ -644,8 +644,8 @@ impl AddressMethod for AddressMethodIndirectY {
 pub struct AddressMethodIndirectYReadModifyWrite {}
 impl AddressMethod for AddressMethodIndirectYReadModifyWrite {
     fn step_0(&self, cpu: &mut M6502, addr: &mut AddressBus) -> bool {
-        addr.addr_read(cpu.current_state.program_counter);
-        cpu.current_state.program_counter = cpu.current_state.program_counter.wrapping_add(1);
+        addr.addr_read(cpu.program_counter);
+        cpu.program_counter = cpu.program_counter.wrapping_add(1);
         false
     }
     fn step_1(&self, _cpu: &mut M6502, addr: &mut AddressBus) -> bool {
