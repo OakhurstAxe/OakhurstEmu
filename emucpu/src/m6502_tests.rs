@@ -43,7 +43,7 @@ struct DataBus {
 
 #[rstest]
 fn test_opcodes() {
-    let entries = fs::read_dir("./src/tests/json_tests/").unwrap();
+    let entries = fs::read_dir("./src/tests/m6502_tests/").unwrap();
 
     let file_names: Vec<String> = entries
         .filter_map(|entry| {
@@ -58,8 +58,7 @@ fn test_opcodes() {
         .collect();
 
     for file_name in file_names {
-        //let file = File::open(format!("./src/tests/json_tests/{}.json", opcode)).unwrap();
-        let file = File::open(format!("./src/tests/json_tests/{}", file_name)).unwrap();
+        let file = File::open(format!("./src/tests/m6502_tests/{}", file_name)).unwrap();
         let reader = BufReader::new(file);
 
         // Parse the JSON directly into your struct
@@ -67,10 +66,9 @@ fn test_opcodes() {
 
         for test_config in &mut config {
 println!("Next run Opcode: {}", file_name);
-            let mut cpu: M6502Runner = M6502Runner::new(M6502Version::AtariVcs);
+            let mut cpu: M6502Runner = M6502Runner::new(M6502Version::M6052);
             let mut addr: AddressBus = AddressBus { address: 0 , write: false, byte: 0x01, is_accumulator: false };// bus_state: M6502AddressBus::None };
 
-            cpu.cpu.stack_pointer_page = 0x100;
             cpu.cpu.program_counter = test_config.initial_state.pc;
             cpu.cpu.accumulator = test_config.initial_state.a;
             cpu.cpu.register_x = test_config.initial_state.x;
@@ -108,6 +106,10 @@ println!("addr address: {:x} value: {:x} write: {}", addr.address, addr.byte, ad
                 cpu.execute_tick(&mut addr);
 
             }
+
+            // Check tick count for op code
+            assert_eq!(0, cpu.op_step);
+            // Check final results for op code
             assert_eq!(test_config.final_state.pc, cpu.cpu.program_counter);
             assert_eq!(test_config.final_state.p, cpu.cpu.status_register);
             assert_eq!(test_config.final_state.a, cpu.cpu.accumulator);

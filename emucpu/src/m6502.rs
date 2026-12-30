@@ -88,8 +88,9 @@ impl Default for M6502 {
 
 #[derive(PartialEq)]
 pub enum M6502Version {
-    AtariVcs,
-    Nes
+    M6052,
+    M6057,
+    R2A03,
 }
 
 #[derive(PartialEq)]
@@ -103,7 +104,7 @@ pub enum M6502RunnerStep {
 
 pub struct M6502Runner {
     pub cpu: M6502,
-    op_step: u8,
+    pub op_step: u8,
     address_step: u8,
     pub runner_step: M6502RunnerStep,
     pub is_reset_set: bool,
@@ -120,27 +121,31 @@ impl M6502Runner {
         let mut cpu = M6502::default();
         let mut op_code_lookup = OpCodesUtils::get_opcodes();
 
-        if version == M6502Version::AtariVcs {
-            cpu.stack_pointer_page = 0x00;
-        } else if version == M6502Version::Nes {
-            op_code_lookup[0x61] = Box::new(CpuOpAdcNoDecimal {});
-            op_code_lookup[0x65] = Box::new(CpuOpAdcNoDecimal {});
-            op_code_lookup[0x69] = Box::new(CpuOpAdcNoDecimal {});
-            op_code_lookup[0x6d] = Box::new(CpuOpAdcNoDecimal {});
-            op_code_lookup[0x71] = Box::new(CpuOpAdcNoDecimal {});
-            op_code_lookup[0x75] = Box::new(CpuOpAdcNoDecimal {});
-            op_code_lookup[0x79] = Box::new(CpuOpAdcNoDecimal {});
-            op_code_lookup[0x7d] = Box::new(CpuOpAdcNoDecimal {});
+        match version {
+            M6502Version::M6057 => {
+                cpu.stack_pointer_page = 0x00;
+            },
+            M6502Version::R2A03 => {
+                op_code_lookup[0x61] = Box::new(CpuOpAdcNoDecimal {});
+                op_code_lookup[0x65] = Box::new(CpuOpAdcNoDecimal {});
+                op_code_lookup[0x69] = Box::new(CpuOpAdcNoDecimal {});
+                op_code_lookup[0x6d] = Box::new(CpuOpAdcNoDecimal {});
+                op_code_lookup[0x71] = Box::new(CpuOpAdcNoDecimal {});
+                op_code_lookup[0x75] = Box::new(CpuOpAdcNoDecimal {});
+                op_code_lookup[0x79] = Box::new(CpuOpAdcNoDecimal {});
+                op_code_lookup[0x7d] = Box::new(CpuOpAdcNoDecimal {});
 
-            op_code_lookup[0xe1] = Box::new(CpuOpSbcNoDecimal {});
-            op_code_lookup[0xe5] = Box::new(CpuOpSbcNoDecimal {});
-            op_code_lookup[0xe9] = Box::new(CpuOpSbcNoDecimal {});
-            op_code_lookup[0xeb] = Box::new(CpuOpSbcNoDecimal {});
-            op_code_lookup[0xed] = Box::new(CpuOpSbcNoDecimal {});
-            op_code_lookup[0xf1] = Box::new(CpuOpSbcNoDecimal {});
-            op_code_lookup[0xf5] = Box::new(CpuOpSbcNoDecimal {});
-            op_code_lookup[0xf9] = Box::new(CpuOpSbcNoDecimal {});
-            op_code_lookup[0xfd] = Box::new(CpuOpSbcNoDecimal {});
+                op_code_lookup[0xe1] = Box::new(CpuOpSbcNoDecimal {});
+                op_code_lookup[0xe5] = Box::new(CpuOpSbcNoDecimal {});
+                op_code_lookup[0xe9] = Box::new(CpuOpSbcNoDecimal {});
+                op_code_lookup[0xeb] = Box::new(CpuOpSbcNoDecimal {});
+                op_code_lookup[0xed] = Box::new(CpuOpSbcNoDecimal {});
+                op_code_lookup[0xf1] = Box::new(CpuOpSbcNoDecimal {});
+                op_code_lookup[0xf5] = Box::new(CpuOpSbcNoDecimal {});
+                op_code_lookup[0xf9] = Box::new(CpuOpSbcNoDecimal {});
+                op_code_lookup[0xfd] = Box::new(CpuOpSbcNoDecimal {});
+            },
+            _ => {}
         }
 
         Self {
@@ -206,7 +211,7 @@ impl M6502Runner {
             self.irq();
         } else {
             self.runner_step = M6502RunnerStep::AddressStep;
-            self._op_code_ticks.check_ticks(self.cpu.program_counter, self.cpu.op_code, self.tick_count);
+            //self._op_code_ticks.check_ticks(self.cpu.program_counter, self.cpu.op_code, self.tick_count);
             self.cpu.op_code = addr.byte as u16;
             //println!("PC: {:x}, opcode: {:x} ", self.cpu.program_counter, self.cpu.op_code);
             self.cpu.program_counter = self.cpu.program_counter.wrapping_add(1);
@@ -234,7 +239,7 @@ impl M6502Runner {
     pub fn execute_tick(&mut self, addr: &mut AddressBus) {
         
         self.tick_count = self.tick_count.wrapping_add(1);
-        
+
         if self.is_halted(addr) {
             return;
         }
