@@ -66,7 +66,7 @@ fn test_opcodes() {
 
         for test_config in &mut config {
 println!("Next run Opcode: {}", file_name);
-            let mut cpu: M6502Runner = M6502Runner::new(M6502Version::M6052);
+            let mut cpu: M6502Runner = M6502Runner::new(&M6502Version::M6052);
             let mut addr: AddressBus = AddressBus { address: 0 , write: false, byte: 0x01, is_accumulator: false };// bus_state: M6502AddressBus::None };
 
             cpu.cpu.program_counter = test_config.initial_state.pc;

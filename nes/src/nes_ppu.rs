@@ -311,7 +311,7 @@ impl NesPpuRunner {
         if (0x2000..0x4000).contains(&addr.address) {
             if addr.write {
                 Self::ppu_register_write(ppu, addr);
-                addr.write = false;
+                //addr.write = false;
             } else {
                 addr.byte = Self::ppu_register_read(ppu,addr.address, cartridge);
             }

@@ -45,7 +45,11 @@ impl M6502Alu {
         }
     }
 
-    pub fn set_inputs(&mut self, accumulator: u8, data: u8, carry_in: bool, decimal_mode: bool) {
+    pub fn set_inputs(&mut self, accumulator: u8, data: u8, carry_in: bool) {
+        self.set_inputs_decimal(accumulator, data, carry_in, false);
+    }
+
+    pub fn set_inputs_decimal(&mut self, accumulator: u8, data: u8, carry_in: bool, decimal_mode: bool) {
         self.accumulator = accumulator;
         self.data = data;
         self.carry_in = carry_in;

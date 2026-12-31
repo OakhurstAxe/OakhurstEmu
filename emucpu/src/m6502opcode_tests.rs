@@ -456,39 +456,6 @@ fn test_opcode_sbc_full()
 }
 
 #[rstest]
-fn test_opcode_sbc_no_decimal()
-{
-    let opcode: &dyn CpuOperation = &CpuOpSbcNoDecimal {};
-    let mut cpu: M6502 = M6502::default();
-    let mut addr: AddressBus = AddressBus::new(0, false, 0);
-
-    for carry in 0..1 {
-        for byte in 0..254 {
-            for acc in 0..254 {
-                addr.byte = byte;
-                cpu.accumulator = acc;
-                cpu.status_register = 0;
-                if carry > 0 {
-                    cpu.status_register |= CARRY_FLAG;
-                }
-
-                opcode.step_0(&mut cpu, &mut addr);
-
-                let result = acc.wrapping_add(byte ^ 0xFF).wrapping_add(carry);
-                let (over_result, oveflow) = acc.overflowing_add(byte ^ 0xFF);
-                let (_result, oveflow2) = over_result.overflowing_add(carry);
-
-                assert_eq!(cpu.accumulator, result);
-                assert_eq!(cpu.status_register & OVERFLOW_FLAG > 0, (acc & 0x80 == (byte ^ 0xFF) & 0x80) && (acc & 0x80 != result & 0x80));
-                assert_eq!(cpu.status_register & CARRY_FLAG > 0, oveflow | oveflow2);
-                assert_eq!(cpu.status_register & ZERO_FLAG > 0, result == 0);
-                assert_eq!(cpu.status_register & NEGATIVE_FLAG > 0, result & 0x80 != 0);
-            }
-        }
-    }
-}
-
-#[rstest]
 fn test_opcode_cmp()
 {
     let opcode: &dyn CpuOperation = &CpuOpCmp {};

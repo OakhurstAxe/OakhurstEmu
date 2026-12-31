@@ -59,6 +59,7 @@ pub struct M6502 {
     pub is_irq_set: bool,
     pub is_halted: bool,
     pub alu: M6502Alu,
+    pub version: M6502Version,
     _debug: u8,
 }
 
@@ -81,12 +82,13 @@ impl Default for M6502 {
             is_irq_set: false,
             is_halted: false,
             alu: M6502Alu::new(),
+            version: M6502Version::M6052,
             _debug: 0,          
         }
     }
 }
 
-#[derive(PartialEq)]
+#[derive(PartialEq, Clone)]
 pub enum M6502Version {
     M6052,
     M6057,
@@ -116,34 +118,19 @@ pub struct M6502Runner {
 }
 
 impl M6502Runner {
-    pub fn new (version: M6502Version) -> M6502Runner {
+    pub fn new (version: &M6502Version) -> M6502Runner {
 
         let mut cpu = M6502::default();
         let mut op_code_lookup = OpCodesUtils::get_opcodes();
-
+        let address_method_lookup = AddressOpCodes::get_address_methods();
         match version {
             M6502Version::M6057 => {
+                cpu.version = M6502Version::M6057;
                 cpu.stack_pointer_page = 0x00;
             },
             M6502Version::R2A03 => {
-                op_code_lookup[0x61] = Box::new(CpuOpAdcNoDecimal {});
-                op_code_lookup[0x65] = Box::new(CpuOpAdcNoDecimal {});
-                op_code_lookup[0x69] = Box::new(CpuOpAdcNoDecimal {});
-                op_code_lookup[0x6d] = Box::new(CpuOpAdcNoDecimal {});
-                op_code_lookup[0x71] = Box::new(CpuOpAdcNoDecimal {});
-                op_code_lookup[0x75] = Box::new(CpuOpAdcNoDecimal {});
-                op_code_lookup[0x79] = Box::new(CpuOpAdcNoDecimal {});
-                op_code_lookup[0x7d] = Box::new(CpuOpAdcNoDecimal {});
-
-                op_code_lookup[0xe1] = Box::new(CpuOpSbcNoDecimal {});
-                op_code_lookup[0xe5] = Box::new(CpuOpSbcNoDecimal {});
-                op_code_lookup[0xe9] = Box::new(CpuOpSbcNoDecimal {});
-                op_code_lookup[0xeb] = Box::new(CpuOpSbcNoDecimal {});
-                op_code_lookup[0xed] = Box::new(CpuOpSbcNoDecimal {});
-                op_code_lookup[0xf1] = Box::new(CpuOpSbcNoDecimal {});
-                op_code_lookup[0xf5] = Box::new(CpuOpSbcNoDecimal {});
-                op_code_lookup[0xf9] = Box::new(CpuOpSbcNoDecimal {});
-                op_code_lookup[0xfd] = Box::new(CpuOpSbcNoDecimal {});
+                cpu.version = M6502Version::R2A03;
+                op_code_lookup[0xab] = Box::new(CpuOpAtx {});
             },
             _ => {}
         }
@@ -156,7 +143,7 @@ impl M6502Runner {
             is_reset_set: true,
             op_code_lookup,
             _op_code_ticks: OpCodeTicks::new(),
-            address_method_lookup: AddressOpCodes::get_address_methods(),
+            address_method_lookup,
             tick_count: 0,
             _debug: 0,
         }
@@ -206,14 +193,17 @@ impl M6502Runner {
         } else if self.cpu.is_nmi_set {
             self.cpu.is_nmi_set = false;
             self.nmi();
-        } else if self.cpu.is_irq_set && OpCodesUtils::get_status_flag(&self.cpu, INTERRUPT_FLAG) == 0 {
+        } else if self.cpu.is_irq_set && !OpCodesUtils::get_status_flag(&self.cpu, INTERRUPT_FLAG) {
             self.cpu.is_irq_set = false;
             self.irq();
         } else {
             self.runner_step = M6502RunnerStep::AddressStep;
+                if self.cpu.program_counter == 0xff51 && addr.byte == 0 {
+                    println!("**** read op code **** addr: {:x}", addr.address);
+                }
             //self._op_code_ticks.check_ticks(self.cpu.program_counter, self.cpu.op_code, self.tick_count);
             self.cpu.op_code = addr.byte as u16;
-            //println!("PC: {:x}, opcode: {:x} ", self.cpu.program_counter, self.cpu.op_code);
+            println!("PC: {:x}, opcode: {:x} ", self.cpu.program_counter, self.cpu.op_code);
             self.cpu.program_counter = self.cpu.program_counter.wrapping_add(1);
             self.tick_count = 0;
         }
@@ -244,12 +234,14 @@ impl M6502Runner {
             return;
         }
 
+        addr.write = false;
+
         if self.runner_step == M6502RunnerStep::AddressStepLoadByte {
             self.runner_step = M6502RunnerStep::OpCodeStep;
         }
 
         // Geting new op code
-        if self.runner_step == M6502RunnerStep::ReadPc {
+        if self.runner_step == M6502RunnerStep::ReadPc && self.cpu.program_counter == addr.address {
             self.read_program_counter(addr);
         }
 

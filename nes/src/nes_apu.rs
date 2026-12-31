@@ -111,7 +111,7 @@ impl NesApu {
                     self.ppu_dma_write = 256;
                     self.ppu_dma_address = (addr.byte as u16) << 8;
                 } else if location == 0x15 && ((addr.byte & 0x10) > 0) {
-                    //println!("APU write to 0x40{:x} {:x}", location, addr.byte);
+                    println!("APU write to 0x40{:x} {:x}", location, addr.byte);
                     let apu_address: u16 = self.read(0x12) as u16;
                     self.apu_dma_address = 0xC0 + (apu_address << 8);
                     self.irq_dmc_set = false;
@@ -140,6 +140,8 @@ impl NesApu {
                     if self.apu_io_registers.read(0x17) & 0x01 == 0 {
                         self.right_controller >>= 1;
                     }
+                } else if location == 0x00 {
+                    addr.byte = 1;
                 }
             }
         } else if (0x4018..0x401f).contains(&addr.address) {

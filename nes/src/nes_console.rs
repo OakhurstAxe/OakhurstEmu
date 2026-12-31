@@ -42,7 +42,7 @@ impl NesConsole {
 
         let mut temp_instance = Self {
             inframe: Mutex::new(false),
-            cpu_runner: M6502Runner::new(M6502Version::R2A03),
+            cpu_runner: M6502Runner::new(&M6502Version::R2A03),
             addr: AddressBus { address: 0 , write: false, byte: 0, is_accumulator: false }, //, bus_state: M6502AddressBus::None },
             apu: NesApu::new(),
             ppu: NesPpu::new(),
@@ -76,7 +76,6 @@ impl NesConsole {
             let location = self.addr.address % 0x800;  // mirroring
             if self.addr.write {
                 self.cpu_work_ram.write(location, self.addr.byte);
-                self.addr.write = false;
             } else {
                 self.addr.byte = self.cpu_work_ram.read(location);
             }
@@ -93,9 +92,6 @@ impl NesConsole {
 
         while ticks < TICKS_PER_FRAME as i32 {
 
-            if (0x4020..0x6000).contains(&self.addr.address) {
-                self.addr.write = false;
-            }
             self.cartridge.execute_tick(&mut self.addr);
             if self.cartridge.is_irq_set() {
                 //self.cpu_runner.set_irq();

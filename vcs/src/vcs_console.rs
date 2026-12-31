@@ -53,7 +53,7 @@ impl VcsConsole {
             vcs_cartridge_mapper: VcsCartridgeDetector::detect_cartridge(&rom),
             console_type,
             total_ticks: 0,
-            cpu_runner: M6502Runner::new(M6502Version::M6057),
+            cpu_runner: M6502Runner::new(&M6502Version::M6057),
             addr: AddressBus { address: 0 , write: false, byte: 0, is_accumulator: false },// bus_state: M6502AddressBus::None },
             inframe: RwLock::new(false),
             video_frame: vec![0; 0],

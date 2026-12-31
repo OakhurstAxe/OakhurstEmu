@@ -14,3 +14,5 @@ pub mod prelude;
 pub mod m6502opcode_tests;
 #[cfg(test)]
 pub mod m6502_tests;
+#[cfg(test)]
+pub mod nes6502_tests;
